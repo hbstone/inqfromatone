@@ -70,11 +70,18 @@ export const HEARD_MAX_LENGTH = 300;
 export const SAID_MAX = 30;
 export const SAID_MAX_LENGTH = 400;
 
-// Whether any of the NPC's dialogue, its own or at a routine post, can go
-// to a higher tier.
-function escalates(npc) {
-    return [npc, ...(npc.routine ?? [])].some((dialogue) =>
-        [...(dialogue.topics ?? []), dialogue.unknownTopic].some((topic) => topic?.escalate),
+/**
+ * Whether any of the NPC's dialogue, its own or at a routine post, can go
+ * to a higher tier: a topic, unknownTopic or toldReply marked "escalate".
+ * @param {object} npc
+ * @returns {boolean}
+ */
+export function escalates(npc) {
+    return (
+        Boolean(npc.toldReply?.escalate) ||
+        [npc, ...(npc.routine ?? [])].some((dialogue) =>
+            [...(dialogue.topics ?? []), dialogue.unknownTopic].some((topic) => topic?.escalate),
+        )
     );
 }
 

@@ -1,3 +1,4 @@
+import { emit } from '../events.js';
 import { nameFor, tellRoom } from '../naming.js';
 import { capitalizeFirst } from '../color.js';
 import { endSentence } from '../text.js';
@@ -22,6 +23,7 @@ export const say = (world, args, character) => {
     const room = world.getRoomById(character.roomId);
 
     tellRoom(room, (viewer) => `${nameFor(character, viewer)} says, "${message}"`, [character]);
+    emit('speech', { room, speaker: character, kind: 'say', text: message }); // see modules/npcs/conversation.js
 
     return `You say, "${message}"`;
 };

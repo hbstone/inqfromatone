@@ -5,6 +5,7 @@ import './modules/checks/index.js'; // registers the default check resolver, see
 import './modules/npcs/index.js'; // registers the built-in NPC behaviors (before content loads, so it can check behavior names)
 import { startNpcBehaviors } from './modules/npcs/behaviors.js';
 import { loadNpcKnowledge, watchForSightings } from './modules/npcs/knowledge.js';
+import { listenToConversations } from './modules/npcs/conversation.js';
 import { loadWorldData } from './modules/content/loadWorldData.js';
 import { loadStatDefinitions } from './modules/content/loadStatDefinitions.js';
 import { disconnectCharacter } from './modules/commands/quit.js';
@@ -34,6 +35,7 @@ const { startingRoomKey } = loadWorldData(world, contentDirs, { startingRoom: ga
 loadRoomStates(world); // Overlay any saved room state (dropped/placed items) onto the content defaults
 loadNpcKnowledge(world); // what NPCs remember seeing (see modules/npcs/knowledge.js)
 watchForSightings(); // and keep noticing who comes and goes
+listenToConversations(); // what's just been said around NPCs that can escalate (see modules/npcs/conversation.js)
 loadStatDefinitions(contentDirs.map((dir) => path.join(dir, 'stats'))); // Load stat definitions (which stats exist, starting values, roles)
 loadTimeSettings(contentDirs); // Load time-of-day settings (speed, named phases)
 applyClockOverrides(); // MUD_START_TIME / MUD_TIME_SPEED, for testing a time of day (see gameClock.js)

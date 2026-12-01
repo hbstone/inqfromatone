@@ -1020,9 +1020,13 @@ A mustachioed bartender says, "A bearded man told me a little while ago: 'The st
   for `ask`. With no topic, the NPC's `toldReply` (an emote and/or line,
   checked at startup like topics), else a nod, but only from an NPC that
   talks at all (topics, an `unknownTopic`, a `toldReply` or hearsay); a
-  dog doesn't nod along. A `toldReply` marked `"escalate": true` lets a
-  higher tier answer anything said to that NPC, which is how content
-  picks the NPCs worth a conversation. At a routine post with its own
+  dog doesn't nod along. A `toldReply` marked `"escalate": true` makes
+  the NPC conversational, which is how content picks the NPCs worth a
+  conversation: a higher tier answers everything said to it, and a topic
+  it mentions is only the usual answer (and the fallback). Without that,
+  stray keywords in statements cut in with canned lines: "I found it in
+  the storeroom" got the storeroom topic, and "Do you want to keep it?"
+  the groundskeeper's "you" topic. `ask` still answers topics as written. At a routine post with its own
   dialogue, the post's topics, and its `unknownTopic` instead of the
   `toldReply`: the sleeping groundskeeper snores on. An NPC that can't
   hear doesn't react. A higher tier's answer arrives a moment later, as
@@ -1333,13 +1337,21 @@ remembering whatever it answers.
 
 - **A topic's `notes`** are what the NPC knows about it, and what it's
   unsure of, in the author's words: shown to the tier with the question
-  ("What you know about that"), never to players. Only on a topic marked
-  to escalate (checked at load), since nothing else would see them. They
-  answer the gap the first real conversations showed: told only "Lost a
-  key once", the groundskeeper couldn't connect a found brass key to his
-  own, then guessed his was brass and contradicted himself. Notes give him
-  the facts, partial ones included ("half a notion it was something
-  indoors").
+  ("Background you know about that", labelled as about the NPC and its
+  past, not something that has happened in this conversation), never to
+  players. Only on a topic marked to escalate (checked at load), since
+  nothing else would see them. They answer the gap the first real
+  conversations showed: told only "Lost a key once", the groundskeeper
+  couldn't connect a found brass key to his own, then guessed his was
+  brass and contradicted himself. Notes give him the facts, partial ones
+  included ("half a notion it was something indoors"). **Write them as
+  lasting traits, not triggers:** "If someone says they've found a brass
+  key, he's curious" was read as having happened ("Got a brass one, have
+  you?" before anyone mentioned brass); "He'd be curious to see any brass
+  key that turned up" wasn't.
+- **The conversation going on** around the NPC (see "Conversation
+  around NPCs" below) comes just before the question, so a follow-up
+  like "Could it be yours?" has something to refer to.
 
 ```json
 {
@@ -1349,6 +1361,30 @@ remembering whatever it answers.
     "notes": "A small brass key... couldn't swear to it."
 }
 ```
+
+### Conversation around NPCs
+
+What's just been said and done near an NPC
+(`modules/npcs/conversation.js`), so the AI answers as part of the
+conversation instead of each line on its own.
+
+- **A `speech` event** from `say`, `sayto`, `ask`, `emote` and NPC
+  answers (`{ room, speaker, kind, text, to, answer }`, with `text` a
+  function of the viewer for an emote, which names people per viewer).
+  Anything new that's said or done out loud should emit it too.
+- **Kept by NPCs that can escalate** (`escalates`: a topic,
+  `unknownTopic` or `toldReply` marked to), as they perceive it: speech
+  if they can hear, emotes if they can see, their own answers always.
+  Recorded as it happens, so an NPC knows only what was said while it was
+  there. The latest 12 lines from the last 30 game minutes; never saved.
+- **In the context:** "What has been said and done around you just now",
+  everything quoted (players wrote it, or a model did for the NPC's own
+  answers). The system prompt says it's the conversation the NPC is in,
+  so "it" and "that" usually point there. What the NPC said lately that's
+  already in it isn't listed again under what it said.
+- **Discreet NPCs** see only their exchange with the current asker: their
+  answers to others could repeat what they told someone they trust. The
+  rest counts as held back.
 
 ## Claude tier
 

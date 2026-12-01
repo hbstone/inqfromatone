@@ -12,6 +12,7 @@
 // talk it happens to be near. Whispers aren't taken in for now: something
 // said in confidence shouldn't be passed on to anyone who asks.
 import { capitalizeFirst } from '../color.js';
+import { emit } from '../events.js';
 import { findCharacter, nameFor, tellRoom } from '../naming.js';
 import { answerLines, answerNowOrLater, hearTold } from '../npcs/dialogue.js';
 import { formatSpeech } from './say.js';
@@ -53,5 +54,10 @@ export const sayto = (world, args, character) => {
             ),
         [character],
     );
+    // For NPCs following the conversation (see modules/npcs/conversation.js)
+    emit('speech', { room, speaker: character, kind: 'say', text: message, to: target });
+    if (reaction) {
+        emit('speech', { room, speaker: target, kind: 'answer', answer: reaction, to: character });
+    }
     return block(`You say to ${nameFor(target, character)}, "${message}"`, character);
 };

@@ -1,4 +1,5 @@
 import { resolveItemToken, formatItemList, previewMatch } from '../itemSearch.js';
+import { emit } from '../events.js';
 import { findCharacter, nameFor, tellRoom } from '../naming.js';
 import { endSentence } from '../text.js';
 
@@ -89,6 +90,7 @@ export const emote = (world, args, character) => {
         );
 
     tellRoom(room, (viewer) => `${nameFor(character, viewer)} ${textFor(viewer)}`, [character]);
+    emit('speech', { room, speaker: character, kind: 'emote', text: textFor }); // see modules/npcs/conversation.js
 
     return `${nameFor(character, character)} ${textFor(character)}`;
 };

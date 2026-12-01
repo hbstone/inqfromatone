@@ -8,7 +8,7 @@
         "persona": "Has kept these grounds for forty years and outlasted three owners. Slow-spoken, dry, kind underneath it. Trusts weather and his knee more than people. Doesn't gossip about folk he likes, but enjoys complaining about the cat. Never learned to read.",
         "sightings": true,
         "hearsay": true,
-        "toldReply": { "emote": "leans on his rake and hears you out.", "says": "Is that so." },
+        "toldReply": { "emote": "leans on his rake and hears you out.", "says": "Is that so.", "escalate": true },
         "topics": [
             {
                 "keywords": ["moss", "flagstones", "stones"],
@@ -36,7 +36,7 @@
                 "escalate": true,
                 "emote": "pats his coat pockets, then shakes his head.",
                 "says": "Lost a key once. Never did find what it opened.",
-                "notes": "A small brass key, worn smooth from years in his pocket. He lost it somewhere about the grounds, twenty-odd years back, and never learned what it opened: he has half a notion it was something indoors, but couldn't swear to it. If someone says they've found a brass key, he's curious and would like a look, though he can't be sure it's his."
+                "notes": "His lost key was small and brass, worn smooth from years in his pocket. He lost it somewhere about the grounds, twenty-odd years back, and never learned what it opened: he has half a notion it was something indoors, but couldn't swear to it. He'd be curious to see any brass key that turned up, though he couldn't be sure it was his."
             },
             {
                 "keywords": ["storeroom", "storage room", "sacks", "crates"],
