@@ -1,0 +1,15 @@
+{
+    "players": {
+        "Alice": { "shortdesc": "a tall woman in a green coat" },
+        "Bob": { "shortdesc": "a stocky man with a limp" }
+    },
+    "steps": [
+        { "as": "Alice", "do": "say Hello, anyone here?" },
+        { "wait": 1000 },
+        { "as": "Bob", "do": "emote waves." },
+        { "wait": 1000 },
+        { "as": "Alice", "do": "south" },
+        { "wait": 1000 },
+        { "as": "Bob", "do": "look" }
+    ]
+}

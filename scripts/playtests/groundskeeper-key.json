@@ -1,0 +1,16 @@
+{
+    "players": {
+        "Alice": { "shortdesc": "a tall woman in a green coat" }
+    },
+    "steps": [
+        { "as": "Alice", "do": "south" },
+        { "as": "Alice", "do": "ask groundskeeper about the key" },
+        { "wait": 4000 },
+        { "as": "Alice", "do": "ask groundskeeper about I found a brass key in the storeroom" },
+        { "wait": 4000 },
+        { "as": "Alice", "do": "ask groundskeeper about whether the key might be yours" },
+        { "wait": 16000 },
+        { "as": "Alice", "do": "ask groundskeeper about what the key might open" },
+        { "wait": 4000 }
+    ]
+}

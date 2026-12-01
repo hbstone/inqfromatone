@@ -1592,6 +1592,18 @@ game. There's no travel between games. Saves used to be shared
 (`characters/`, `rooms/` at the top level); those were moved by hand, and
 the server warns at startup if it still finds any there.
 
+**`MUD_SAVES_DIR`** moves the whole saves folder (default `saves/`). The
+playtest script uses it.
+
+**Playtests** (`pnpm playtest <scene.json> [--ai]`, `scripts/playtest.js`):
+the real server on a spare port with throwaway saves, scripted players
+logged in as new characters, a scene's steps (`do` a command, `wait`), and
+each player's screen printed with timestamps, prompts included. For
+checking a change in the running game rather than only in unit tests, by
+hand or by Claude (the project's `playtest` skill). The AI tier is off
+unless `--ai` is given, so a playtest costs nothing by default. Examples
+are in `scripts/playtests/`.
+
 **The old `content/` folder is now `packs/starter/content/`.** Earlier
 sections of this document that mention `content/...` paths mean that pack.
 
