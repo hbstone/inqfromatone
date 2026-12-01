@@ -8,6 +8,7 @@
 // and the asker are both still there to have the conversation. Then the
 // NPC remembers what it said (see modules/npcs/knowledge.js).
 import { capitalizeFirst } from '../color.js';
+import { emit } from '../events.js';
 import { findCharacter, nameFor, tellRoom } from '../naming.js';
 import { answerFor, answerLines, answerNowOrLater } from '../npcs/dialogue.js';
 
@@ -54,5 +55,10 @@ export const ask = (world, args, character) => {
             ),
         [character],
     );
+    // For NPCs following the conversation (see modules/npcs/conversation.js)
+    emit('speech', { room, speaker: character, kind: 'ask', text: topic, to: target });
+    if (answer) {
+        emit('speech', { room, speaker: target, kind: 'answer', answer, to: character });
+    }
     return block(`You ask ${nameFor(target, character)} about ${topic}.`, character);
 };

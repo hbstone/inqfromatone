@@ -77,6 +77,7 @@
 // can't hear.
 import { getGameTime } from '../gameClock.js';
 import { capitalizeFirst } from '../color.js';
+import { emit } from '../events.js';
 import { guard } from '../guard.js';
 import { nameFor, tellRoom } from '../naming.js';
 import { currentRoutineEntry } from './routine.js';
@@ -204,7 +205,13 @@ function currentDialogue(npc, hour) {
 export function answerFor(npc, asked, { asker, room, time = getGameTime(), hour = time.hour, now, kind = 'ask' } = {}) {
     const dialogue = currentDialogue(npc, hour);
     const context = { npc, asker, room, time, kind };
-    const scripted = (answer) => route(npc, asked, answer, context);
+    // An NPC whose toldReply escalates is one worth a conversation: anything
+    // said to it goes to a higher tier, a topic it mentions being only the
+    // usual answer (and the fallback). Otherwise a stray keyword in a
+    // statement ("do *you* want it?") would cut in with a canned line.
+    const converses = kind === 'say' && dialogue === npc && npc.toldReply?.escalate === true;
+    const scripted = (answer) =>
+        route(npc, asked, converses && !answer.escalate ? { ...answer, escalate: true } : answer, context);
     const topics = (dialogue.topics ?? []).filter((t) => whenHolds(t.when, context));
     const question = wordsOf(asked).join(' ');
     const exact = topics.find((t) => t.keywords.some((k) => wordsOf(k).join(' ') === question));
@@ -264,6 +271,7 @@ export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask
                 return;
             }
             tellRoom(room, (viewer) => answerLines(npc, later, viewer).map(capitalizeFirst).join('\n'));
+            emit('speech', { room, speaker: npc, kind: 'answer', answer: later, to: speaker }); // see conversation.js
             if (later.higherTier) {
                 rememberSaid(
                     npc,
@@ -286,8 +294,9 @@ export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask
  * anywhere in what was said, escalating if the topic does), except that
  * with no topic it gives its toldReply (default: a nod) rather than its
  * unknownTopic: told something, it acknowledges it rather than not
- * knowing. A toldReply marked "escalate" lets a higher tier answer
- * anything said to it. What it has seen and heard is for `ask` only.
+ * knowing. A toldReply marked "escalate" makes the NPC conversational: a
+ * higher tier answers everything said to it, with any topic it mentions
+ * as the usual answer. What it has seen and heard is for `ask` only.
  * One that keeps hearsay also remembers what was said. One that can't
  * hear doesn't react, except at a routine post with its own dialogue,
  * whose unknownTopic shows what it's doing (the sleeping groundskeeper

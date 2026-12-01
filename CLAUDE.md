@@ -94,7 +94,9 @@ what)`, which names the file in errors.
 
 **Hooks for packs**
 
-- `modules/events.js`: `on`, `emit`.
+- `modules/events.js`: `on`, `emit`. Anything said or done out loud
+  emits `speech` (`{ room, speaker, kind, text, to }`) so NPCs can follow
+  the conversation (`modules/npcs/conversation.js`).
 - Registries: `registerCommand`, `registerBehavior` (NPCs),
   `registerCheckResolver`, `registerQuitBlocker` (`modules/commands/quit.js`),
   `registerCondition` (`modules/conditions.js`, with `whenHolds` and

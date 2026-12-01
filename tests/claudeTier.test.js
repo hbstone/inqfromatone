@@ -90,6 +90,8 @@ function setUp(reply, options = {}) {
     assert.match(request.messages[0].content, /Your usual answer to that: "Lost a key once\."/);
     assert.match(request.system, /you can be unsure, half-remember, or guess/);
     assert.match(request.system, /Saying it didn't make it so/);
+    assert.match(request.system, /the conversation you're in/);
+    assert.match(request.system, /Only a gesture or expression: don't take, give/);
 
     assert.equal(logged.length, 1);
     assert.equal(logged[0].outcome, 'answered');

@@ -31,6 +31,7 @@ import { nameFor } from '../naming.js';
 import { presenceOf } from '../presence.js';
 import { canSense } from '../senses.js';
 import { howLongAgo, MEMORY_MINUTES } from './knowledge.js';
+import { recentTalk } from './conversation.js';
 import { acquaintanceOf, subjectKey, willShare } from './relationships.js';
 
 // Enough of the latest sightings for "have you seen ...", without handing
@@ -133,15 +134,44 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
             return false;
         })
         .sort((a, b) => a.at - b.at);
-    const said = saidEntries.map((entry) => ({
-        to: entry.to.seenAs,
-        toAsker: Boolean(asker && subjectKey(asker) === entry.to.key),
-        asked: entry.asked,
-        how: entry.how ?? 'asked',
-        emote: entry.emote ?? null,
-        says: entry.says ?? null,
-        when: howLongAgo(entry.at, now),
+    // The conversation going on around it (see conversation.js). A discreet
+    // NPC only sees its exchange with this asker: its answers to anyone
+    // else could repeat what it told someone it trusts. The rest is counted
+    // as held back.
+    const askerKey = asker ? subjectKey(asker) : null;
+    const withAsker = (line) =>
+        line.by ? line.by.key === askerKey && (line.toNpc || !line.to) : line.to?.key === askerKey;
+    const talk = recentTalk(npc, now).filter((line) => {
+        if (!npc.discretion || withAsker(line)) {
+            return true;
+        }
+        withheld += 1;
+        return false;
+    });
+    const conversation = talk.map((line) => ({
+        by: line.by?.seenAs ?? null,
+        byAsker: Boolean(line.by && line.by.key === askerKey),
+        kind: line.kind,
+        text: line.text ?? null,
+        to: line.toNpc ? 'you' : (line.to?.seenAs ?? null),
+        toAsker: Boolean(line.to && line.to.key === askerKey),
+        emote: line.emote ?? null,
+        says: line.says ?? null,
     }));
+    // What it said lately that's in the conversation above isn't repeated.
+    const conversationStart = talk[0]?.at ?? Infinity;
+
+    const said = saidEntries
+        .filter((entry) => entry.at < conversationStart)
+        .map((entry) => ({
+            to: entry.to.seenAs,
+            toAsker: Boolean(asker && subjectKey(asker) === entry.to.key),
+            asked: entry.asked,
+            how: entry.how ?? 'asked',
+            emote: entry.emote ?? null,
+            says: entry.says ?? null,
+            when: howLongAgo(entry.at, now),
+        }));
 
     // Everyone this view tells the tier about, for whatever it answers (see
     // knowledge.js's rememberSaid). Not the people in the room: anyone
@@ -175,6 +205,7 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
         sightings,
         heard,
         said,
+        conversation,
         withheld,
         drewOn: [...drewOn],
     };
@@ -221,6 +252,25 @@ function sightingLine(s) {
         parts.push('seemed to be trying not to be noticed');
     }
     return `- ${who}${looks}: ${parts.join(', ')}.`;
+}
+
+// One line of the conversation around the NPC. Everything in it is quoted:
+// players wrote what they said, and the NPC's own answers may be a model's
+// words, shaped by a player's question.
+function talkLine(line) {
+    const who = line.by === null ? 'You' : line.byAsker ? 'The one asking' : quoted(line.by);
+    const to = line.to === 'you' ? 'you' : line.toAsker ? 'the one asking' : line.to && quoted(line.to);
+    if (line.kind === 'answer') {
+        const answer = [line.emote && `(${quoted(line.emote)})`, line.says && quoted(line.says)].filter(Boolean);
+        return `- ${who}${to ? `, to ${to}` : ''}: ${answer.join(' ')}`;
+    }
+    if (line.kind === 'emote') {
+        return `- ${who} (doing): ${quoted(line.text)}`;
+    }
+    if (line.kind === 'ask') {
+        return `- ${who} asked ${to ?? 'someone'} about ${quoted(line.text)}`;
+    }
+    return `- ${who} said${to ? ` to ${to}` : ''}: ${quoted(line.text)}`;
 }
 
 /**
@@ -292,12 +342,21 @@ export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {})
     if (view.withheld) {
         lines.push('', 'There is more you know that you would rather not tell this person.');
     }
+    if (view.conversation?.length) {
+        lines.push(
+            '',
+            'What has been said and done around you just now, oldest first:',
+            ...view.conversation.map(talkLine),
+        );
+    }
 
     if (asked !== undefined) {
         lines.push('', kind === 'say' ? `They say to you: ${quoted(asked)}` : `They ask you about: ${quoted(asked)}`);
     }
     if (fallback?.notes) {
-        lines.push(`What you know about that (the asker hasn't been told any of it): ${fallback.notes}`);
+        lines.push(
+            `Background you know about that (about you and your past, not something that has happened in this conversation; the asker hasn't been told any of it): ${fallback.notes}`,
+        );
     }
     if (fallback) {
         const said = [fallback.emote && `(${fallback.emote})`, fallback.says && `"${fallback.says}"`].filter(Boolean);

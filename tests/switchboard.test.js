@@ -204,7 +204,10 @@ const PROSPECTOR = {
         asked: 'the key',
         fallback: npc.topics[0],
     });
-    assert.match(text, /^What you know about that \(the asker hasn't been told any of it\): Small and brass\.$/m);
+    assert.match(
+        text,
+        /^Background you know about that \(about you and your past, not something that has happened in this conversation; .*\): Small and brass\.$/m,
+    );
     assert.deepEqual(answerLines(npc, npc.topics[0], makeCharacter('Alice')), [
         'a red-nosed prospector says, "Lost one."',
     ]);
