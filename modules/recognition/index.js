@@ -85,7 +85,7 @@ function keywordsFor(subject, viewer) {
  */
 export function enableRecognition({ charactersDir } = {}) {
     recognitionSettings.charactersDir = charactersDir;
-    setNamingPolicy({ nameFor, keywordsFor });
+    setNamingPolicy({ nameFor, keywordsFor, selfName: (character) => memoryOf(character, character)?.name ?? null });
     enabled = true;
     if (!commandsRegistered) {
         registerCommand('remember', remember);

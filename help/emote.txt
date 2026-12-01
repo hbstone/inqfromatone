@@ -3,8 +3,9 @@ commands: emote
 see also: say, presence
 
 emote <action>
-Describe what your character does, in the third person. The room sees
-your name followed by your text:
+Describe what your character does, in the third person. Everyone,
+you included, sees your name followed by your text (you see your own
+name, or the one you remember yourself by: see "help remember"):
 
   emote leans back and grins.
   Wade leans back and grins.

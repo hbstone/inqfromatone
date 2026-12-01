@@ -3,7 +3,10 @@ import { findCharacter, nameFor, tellRoom } from '../naming.js';
 import { endSentence } from '../text.js';
 
 // `emote <text>` - freeform third-person action text: "Character <text>."
-// to the room, "You <text>." back to the actor. Same trailing-period rule
+// to everyone, the actor included: an emote is written in the third person
+// ("waves."), so the actor sees "Rhaehan waves.", not "You waves.". The
+// actor's own name is their real one, or the one they've remembered
+// themselves by (recognition's `remember me <name>`). Same trailing-period rule
 // as say.js (added only if the text ends in a letter or number, nothing
 // else changed) - but unlike say, the text is never capitalized. It isn't
 // standing alone in quotes; it's glued straight onto the character's
@@ -33,13 +36,6 @@ import { endSentence } from '../text.js';
 // (see ARCHITECTURE.md's Combat section) - inline references anywhere in
 // free text, not a leading structured target argument plus a
 // verb/modifier keyword lexicon.
-//
-// Known wart, deliberately not fixed here: the actor's own line reuses
-// the same text as everyone else's ("You tosses..."), so third-person
-// verbs read wrong for "You". Fixing that means conjugating every emote
-// per viewer, which isn't a targeting problem - it's the same "You <verb>"
-// pattern every other command in the codebase already uses, so it wants
-// its own pass across all of them, not a one-off fix just for emote.
 const TARGET_TOKEN = /^([@#])((?:\d+[.*])?\w+)(.*)$/;
 
 // Resolves one token. Returns { text } on success (including the
@@ -94,5 +90,5 @@ export const emote = (world, args, character) => {
 
     tellRoom(room, (viewer) => `${nameFor(character, viewer)} ${textFor(viewer)}`, [character]);
 
-    return `You ${textFor(character)}`;
+    return `${nameFor(character, character)} ${textFor(character)}`;
 };
