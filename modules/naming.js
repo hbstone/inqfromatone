@@ -24,9 +24,11 @@ let policy = REAL_NAMES;
 
 /**
  * Replace how characters are named and matched per viewer. Either function
- * may be left out to keep the real-name default for it.
+ * may be left out to keep the real-name default for it. selfName, if
+ * given, is what someone sees themselves called (null for their real name).
  * @param {{ nameFor?: (subject: object, viewer: object|null) => string,
- *   keywordsFor?: (subject: object, viewer: object|null) => string[] }} newPolicy
+ *   keywordsFor?: (subject: object, viewer: object|null) => string[],
+ *   selfName?: (character: object) => string|null }} newPolicy
  */
 export function setNamingPolicy(newPolicy) {
     policy = { ...REAL_NAMES, ...newPolicy };
@@ -38,14 +40,16 @@ export function resetNamingPolicy() {
 }
 
 /**
- * What `viewer` calls `subject`. You always see your own real name.
+ * What `viewer` calls `subject`. You see your own real name, unless the
+ * policy's selfName gives another (recognition: a name you remembered
+ * yourself by).
  * @param {object} subject - The character being named.
  * @param {object|null} viewer - Who's reading; null for no one in
  *   particular.
  * @returns {string}
  */
 export function nameFor(subject, viewer) {
-    return subject === viewer ? subject.name : policy.nameFor(subject, viewer);
+    return subject === viewer ? (policy.selfName?.(subject) ?? subject.name) : policy.nameFor(subject, viewer);
 }
 
 /**

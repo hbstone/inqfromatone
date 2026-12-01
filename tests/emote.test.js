@@ -14,11 +14,11 @@ function setUpRoom() {
     return { world, room, alice, baeron };
 }
 
-// Basic broadcast: actor gets "You <text>.", bystanders get "Name <text>."
+// Basic broadcast: everyone, actor included, gets "Name <text>." (third person)
 {
     const { world, alice, baeron } = setUpRoom();
     const result = emote(world, ['shrugs'], alice);
-    assert.equal(result, 'You shrugs.');
+    assert.equal(result, 'Alice shrugs.');
     assert.equal(lastMessage(baeron), 'Alice shrugs.');
 }
 
@@ -27,16 +27,16 @@ function setUpRoom() {
 // onto the character's name, not standing alone)
 {
     const { world, alice } = setUpRoom();
-    assert.equal(emote(world, ['grins?'], alice), 'You grins?');
-    assert.equal(emote(world, ['counts', 'to', '5'], alice), 'You counts to 5.');
-    assert.equal(emote(world, ['is', 'not', 'shouting'], alice), 'You is not shouting.', 'no forced capitalization');
+    assert.equal(emote(world, ['grins?'], alice), 'Alice grins?');
+    assert.equal(emote(world, ['counts', 'to', '5'], alice), 'Alice counts to 5.');
+    assert.equal(emote(world, ['is', 'not', 'shouting'], alice), 'Alice is not shouting.', 'no forced capitalization');
 }
 
 // @keyword resolves to a character's real name, searched in the room
 {
     const { world, alice, baeron } = setUpRoom();
     const result = emote(world, ['waves', 'at', '@baeron'], alice);
-    assert.equal(result, 'You waves at Baeron.');
+    assert.equal(result, 'Alice waves at Baeron.');
     assert.equal(lastMessage(baeron), 'Alice waves at Baeron.');
 }
 
@@ -47,7 +47,7 @@ function setUpRoom() {
     const heldBrick = new Item('a 1 lb brick', 'A brick.', ['brick', 'one'], { size: 'small', weight: 1 });
     alice.inventory.push(heldBrick);
 
-    assert.equal(emote(world, ['hefts', '#brick'], alice), 'You hefts a 1 lb brick.');
+    assert.equal(emote(world, ['hefts', '#brick'], alice), 'Alice hefts a 1 lb brick.');
 }
 
 {
@@ -55,7 +55,7 @@ function setUpRoom() {
     const floorKey = new Item('a rusty key', 'A key.', ['rusty', 'key']);
     room.inventory.push(floorKey);
 
-    assert.equal(emote(world, ['points', 'at', '#key'], alice), 'You points at a rusty key.');
+    assert.equal(emote(world, ['points', 'at', '#key'], alice), 'Alice points at a rusty key.');
 }
 
 // Unresolved targets fall back to "someone"/"something" rather than
@@ -63,13 +63,13 @@ function setUpRoom() {
 {
     const { world, alice } = setUpRoom();
     const result = emote(world, ['waves', '#nothing', 'at', '@nobody'], alice);
-    assert.equal(result, 'You waves something at someone.');
+    assert.equal(result, 'Alice waves something at someone.');
 }
 
 // Trailing punctuation on a target token is preserved after substitution
 {
     const { world, alice } = setUpRoom();
-    assert.equal(emote(world, ['looks', 'at', '@baeron,', 'sighing'], alice), 'You looks at Baeron, sighing.');
+    assert.equal(emote(world, ['looks', 'at', '@baeron,', 'sighing'], alice), 'Alice looks at Baeron, sighing.');
 }
 
 // A lone "@"/"#" with nothing after isn't treated as a target token
@@ -77,7 +77,7 @@ function setUpRoom() {
     const { world, alice } = setUpRoom();
     assert.equal(
         emote(world, ['mutters', '@', '#'], alice),
-        'You mutters @ #',
+        'Alice mutters @ #',
         'ends in "#", so no period is added either',
     );
 }
@@ -106,7 +106,7 @@ function setUpRoom() {
 
     assert.equal(
         emote(world, ['tucks', 'a', 'hand', 'into', '#2.pouch'], alice),
-        'You tucks a hand into a blue pouch.',
+        'Alice tucks a hand into a blue pouch.',
     );
 }
 
@@ -121,7 +121,7 @@ function setUpRoom() {
 
     assert.equal(
         emote(world, ['juggles', '#3*brick'], alice),
-        'You juggles a 0.5 lb brick (x3)',
+        'Alice juggles a 0.5 lb brick (x3)',
         'ends in ")", so no period is added',
     );
 }
@@ -159,8 +159,8 @@ function setUpRoom() {
     const { world, room, alice } = setUpRoom();
     room.inventory.push(new Item('a 0.5 lb brick', 'A brick.', ['brick', 'half'], { size: 'small', weight: 0.5 }));
 
-    assert.equal(emote(world, ['waves', 'at', '@bae'], alice), 'You waves at Baeron.');
-    assert.equal(emote(world, ['hefts', '#bri'], alice), 'You hefts a 0.5 lb brick.');
+    assert.equal(emote(world, ['waves', 'at', '@bae'], alice), 'Alice waves at Baeron.');
+    assert.equal(emote(world, ['hefts', '#bri'], alice), 'Alice hefts a 0.5 lb brick.');
 }
 
 console.log('All tests passed');

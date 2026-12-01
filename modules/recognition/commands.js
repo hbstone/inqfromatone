@@ -13,6 +13,8 @@ const NAME_MAX_WORDS = 4;
 const NAME_PATTERN = /^[A-Za-z][A-Za-z '.-]*$/;
 const NOTE_MAX_LENGTH = 400;
 const NOTES_MAX = 50;
+// What you type to mean yourself: `remember me <name>`, `remember me <note>`.
+const SELF_WORDS = new Set(['me', 'myself', 'self']);
 
 /**
  * Check a name someone wants to remember a person by.
@@ -56,6 +58,10 @@ function matchMemories(character, token) {
  * @returns {{ key: string, memory: object }|{ error: string }|null}
  */
 function findMemory(world, character, token) {
+    if (SELF_WORDS.has(token.toLowerCase())) {
+        const memory = memoryOf(character, character);
+        return memory ? { key: identityOf(character), memory } : null;
+    }
     const matches = matchMemories(character, token);
     if (matches.length > 1) {
         return { error: `"${token}" could be ${matches.map((m) => m.memory.name).join(' or ')}. Be more specific.` };
@@ -141,7 +147,8 @@ function describeMemory(world, character, key, memory) {
         lines.push(`  When you named them: ${memory.knewAs}`);
     }
     if (memory.notes.length === 0) {
-        lines.push(`  No notes yet. Add one with: remember ${keywordFor(character, key, memory)} <note>`);
+        const keyword = key === identityOf(character) ? 'me' : keywordFor(character, key, memory);
+        lines.push(`  No notes yet. Add one with: remember ${keyword} <note>`);
     } else {
         lines.push('  Notes:');
         memory.notes.forEach((note, i) => lines.push(`    ${i + 1}. [${note.at.slice(0, 10)}] ${note.text}`));
@@ -196,7 +203,11 @@ export const remember = (world, args, character) => {
     }
 
     const room = world.getRoomById(character.roomId);
-    const target = findCharacter(character, room.others(character), token);
+    const self = SELF_WORDS.has(token.toLowerCase());
+    const target = self ? character : findCharacter(character, room.others(character), token);
+    if (self && !text) {
+        return 'Remember yourself as what? Usage: remember me <name>';
+    }
     if (!target) {
         return `You don't remember anyone matching "${token}", and don't see anyone like that here.`;
     }
@@ -219,6 +230,9 @@ export const remember = (world, args, character) => {
     }
     const knewAs = target.shortDesc ?? null;
     character.memories[identityOf(target)] = { name: name.value, knewAs, notes: [] };
+    if (self) {
+        return `You'll think of yourself as ${name.value}. Keep notes about yourself with: remember me <note>`;
+    }
     return `You'll remember ${knewAs ?? 'them'} as ${name.value}.`;
 };
 
@@ -253,6 +267,9 @@ export const forget = (world, args, character) => {
         return `You still have ${notes} about ${memory.name}. To forget them entirely, first clear those with: forget ${token} memories`;
     }
     delete character.memories[key];
+    if (key === identityOf(character)) {
+        return `You stop thinking of yourself as ${memory.name}.`;
+    }
     return `You forget ${memory.name}. They'll be a stranger to you again.`;
 };
 

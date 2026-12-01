@@ -11,6 +11,7 @@ import { remember, forget, rename, shortdesc } from '../modules/recognition/comm
 import { nameFor, findCharacter } from '../modules/naming.js';
 import { look } from '../modules/commands/look.js';
 import { say } from '../modules/commands/say.js';
+import { emote } from '../modules/commands/emote.js';
 import { createLoginHandler } from '../modules/login.js';
 import { loadStatDefinitions } from '../modules/content/loadStatDefinitions.js';
 import { loadFeatures } from '../modules/content/loadFeatures.js';
@@ -346,6 +347,31 @@ try {
         mock.restoreAll();
         assert.match(warnings[0], /Unknown feature "jetpacks"/);
         assert.equal(loadFeatures().recognition, true, 'the shipped content turns it on');
+    }
+
+    // Remembering yourself: a name you see in your own emotes (others still
+    // see you as they know you), and a place for notes about yourself
+    {
+        const { world, alice, rhaehan } = setup();
+        assert.equal(remember(world, ['me'], alice), 'Remember yourself as what? Usage: remember me <name>');
+        assert.match(remember(world, ['me', 'Ali'], alice), /^You'll think of yourself as Ali\./);
+        assert.equal(nameFor(alice, alice), 'Ali');
+        assert.equal(nameFor(alice, rhaehan), 'a tall woman', "others don't see it");
+        assert.equal(emote(world, ['waves.'], alice), 'Ali waves.');
+        assert.equal(last(rhaehan), 'A tall woman waves.');
+
+        assert.equal(
+            remember(world, ['myself', 'Keeps', 'her', 'sword', 'oiled.'], alice),
+            'You add a note about Ali.',
+        );
+        assert.match(
+            remember(world, ['me'], alice),
+            /^Ali\n {2}Looks like: a tall woman\n {2}Notes:\n {4}1\. .*Keeps her sword oiled\.$/,
+        );
+        assert.match(rename(world, ['self', 'Alicia'], alice), /as Alicia\.$/);
+        assert.equal(forget(world, ['me', 'memories'], alice), 'You clear your note about Alicia.');
+        assert.equal(forget(world, ['me'], alice), 'You stop thinking of yourself as Alicia.');
+        assert.equal(nameFor(alice, alice), 'Alice', 'your real name again');
     }
 
     // Off again: real names, as before

@@ -344,8 +344,8 @@ else on the floor.
 ## `emote`: inline @/# targeting, separate from the planned `cemote`
 
 `emote <text>` (`modules/commands/emote.js`) is freeform third-person
-action text - `Character <text>.` to the room, `You <text>.` back to the
-actor - with one goodie: a token starting with `@` names a character (by
+action text - `Character <text>.` to everyone, the actor included - with
+one goodie: a token starting with `@` names a character (by
 keyword, searched in the room), a token starting with `#` names an item
 (by keyword, searched in the actor's inventory then the room floor - same
 order `look`/`put` already search in). Both resolve to that entity's real
@@ -364,13 +364,13 @@ letter or number, everything else left as typed) - but unlike `say`, the
 text is never capitalized. It isn't standing alone in quotes; it's glued
 directly onto the character's name, which already supplies the capital.
 
-Known, deliberately unfixed wart: the actor's own line reuses the same
-text as everyone else's, so third-person verbs read wrong for `You`
-("You tosses..."). Fixing that means conjugating every emote per viewer,
-which isn't specific to `emote` - it's the same `You <verb>` pattern
-every command in the codebase already uses for its own actor-facing
-line. Wants its own pass across all of them once it's worth doing, not a
-one-off fix here.
+**Emotes are third person for the actor too:** you see "Rhaehan waves.",
+not "You waves.", since an emote is written as a third-person verb. It's
+the house style (a game that wants second-person emotes can change it in
+a pack). Your own name is your real one, or the name you've remembered
+yourself by (`remember me <name>`, see "Recognition"). Other commands
+keep their "You ..." lines for the actor; they're written by the game,
+not the player, so they can be conjugated properly.
 
 ## Item qualifiers: ordinal (2.x) and cardinal (N\*x) keyword matching
 
@@ -1402,7 +1402,10 @@ you've met by the name you gave them). The rule lives in one place,
 `modules/naming.js`:
 
 - `nameFor(subject, viewer)`: how `viewer` sees `subject` in any
-  in-character text. You always see your own real name.
+  in-character text. You see your own real name, unless the policy's
+  `selfName` says otherwise: with recognition, a name you've remembered
+  yourself by (`remember me <name>`, which also keeps notes about
+  yourself; `forget me`, `rename me` work too).
 - `findCharacter(viewer, candidates, token)`: what `viewer` means by a
   keyword, matched against `keywordsFor(subject, viewer)`. Targeting
   follows what the viewer sees, so a real name you haven't learned

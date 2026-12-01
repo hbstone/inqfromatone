@@ -167,9 +167,20 @@ async function logIn(player, settings) {
     player.text = '';
     await send(player, settings.description ?? `${player.name}, here for a playtest.`);
     if (/short description/i.test(player.text)) {
-        await send(player, settings.shortdesc ?? `a playtester named ${player.name}`);
+        // A short description can't contain the name, so the default is a
+        // look of its own per player.
+        player.text = '';
+        await send(
+            player,
+            settings.shortdesc ?? `a playtester in a ${HAT_COLORS[player.index % HAT_COLORS.length]} hat`,
+        );
+    }
+    if (!/Welcome/.test(player.text)) {
+        throw new Error(`${player.name} didn't finish logging in. The game said: ${player.text.trim()}`);
     }
 }
+
+const HAT_COLORS = ['red', 'blue', 'green', 'yellow', 'black', 'white'];
 
 async function main() {
     const savesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mud-playtest-'));
@@ -180,6 +191,7 @@ async function main() {
         await ready;
         for (const [name, settings] of Object.entries(scene.players ?? {})) {
             players[name] = await connect(port, name);
+            players[name].index = Object.keys(players).length - 1;
             await logIn(players[name], settings);
         }
         for (const step of scene.steps ?? []) {

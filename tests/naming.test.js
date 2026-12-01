@@ -92,7 +92,7 @@ try {
     {
         const { world, alice, carol } = setup();
         // (no added period: emote only adds one after a letter or digit)
-        assert.equal(emote(world, ['waves', 'at', '@short'], alice), 'You waves at a short man (to Alice)');
+        assert.equal(emote(world, ['waves', 'at', '@short'], alice), 'Alice waves at a short man (to Alice)');
         assert.equal(last(carol), 'A tall woman (to Carol) waves at a short man (to Carol)');
         emote(world, ['waves', 'at', '@bob'], alice);
         assert.equal(last(carol), 'A tall woman (to Carol) waves at someone.', 'real names do not resolve');
