@@ -5,7 +5,9 @@
 // Commands emit a "speech" event for anything said or done out loud in a
 // room (say, sayto, ask, emote, an NPC's answer). Each NPC there that can
 // escalate (see knowledge.js's escalates) notes what it could perceive at
-// that moment: speech if it can hear, an emote if it can see. Recorded as
+// that moment: speech if it can hear; of an emote, what's done if it can
+// see and what's quoted if it can hear (see emote.js's perceivedEmote), the
+// speaker unknown when it only heard. Recorded as
 // it happens, so an NPC only knows what was said while it was there.
 //
 // Only the latest RECENT_MAX lines from the last RECENT_MINUTES game
@@ -19,6 +21,7 @@ import { on } from '../events.js';
 import { gameMinutes } from '../gameClock.js';
 import { nameFor } from '../naming.js';
 import { canSense } from '../senses.js';
+import { perceivedEmote } from '../commands/emote.js';
 import { escalates } from './knowledge.js';
 import { subjectKey } from './relationships.js';
 
@@ -35,21 +38,57 @@ export const RECENT_MINUTES = 30;
  * @param {string|((viewer: object) => string)} [speech.text] - What was
  *   said, asked about or done; a function when it names people per viewer
  *   (an emote).
+ * @param {(viewer: object) => { said: boolean, text: string }[]} [speech.parts] -
+ *   An emote split into done and said (emote.js's emoteParts), per viewer.
+ *   Without it an emote counts as all seen.
  * @param {object} [speech.to] - Who it was said to, if anyone (for an
  *   answer, who asked).
  * @param {{ says?: string, emote?: string }} [speech.answer] - An NPC's answer.
  * @param {number} [now] - Game minutes.
  */
-export function noteSpeech({ room, speaker, kind, text, to = null, answer = null }, now = gameMinutes()) {
-    const sense = kind === 'emote' ? 'sight' : 'hearing';
+export function noteSpeech({ room, speaker, kind, text, parts, to = null, answer = null }, now = gameMinutes()) {
     for (const npc of room.characters) {
-        if (!npc.isNpc || !escalates(npc) || (npc !== speaker && !canSense(npc, sense))) {
+        if (!npc.isNpc || !escalates(npc)) {
+            continue;
+        }
+        const self = npc === speaker;
+        let heard = typeof text === 'function' ? text(npc) : text;
+        let unseen = false;
+        let partly = null;
+        if (kind === 'emote' && !self && parts) {
+            // Done is seen, quoted is heard (see emote.js's perceivedEmote).
+            const perceived = perceivedEmote(parts(npc), {
+                sees: canSense(npc, 'sight'),
+                hears: canSense(npc, 'hearing'),
+            });
+            if (!perceived) {
+                continue;
+            }
+            if (perceived.unseen) {
+                heard = perceived.heard;
+                unseen = true;
+            } else if (perceived.parts.some((p) => p.unheard)) {
+                // Kept as parts, so the unheard marker stays out of the
+                // player's words (see brainContext.js's talkLine).
+                heard = undefined;
+                partly = perceived.parts;
+            }
+        } else if (kind === 'emote' && !self && !canSense(npc, 'sight')) {
+            continue;
+        } else if (kind !== 'emote' && !self && !canSense(npc, 'hearing')) {
             continue;
         }
         const line = {
-            by: npc === speaker ? null : { key: subjectKey(speaker), seenAs: nameFor(speaker, npc) },
-            kind,
-            ...(text !== undefined ? { text: typeof text === 'function' ? text(npc) : text } : {}),
+            // Only an emote's speech heard without seeing who: "someone".
+            // Plain speech still names the speaker, as it always has.
+            by: self
+                ? null
+                : unseen
+                  ? { key: null, seenAs: null }
+                  : { key: subjectKey(speaker), seenAs: nameFor(speaker, npc) },
+            kind: unseen ? 'say' : kind,
+            ...(heard !== undefined ? { text: heard } : {}),
+            ...(partly ? { parts: partly } : {}),
             ...(to
                 ? { to: to === npc ? null : { key: subjectKey(to), seenAs: nameFor(to, npc) }, toNpc: to === npc }
                 : {}),

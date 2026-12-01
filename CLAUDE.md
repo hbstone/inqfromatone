@@ -95,7 +95,7 @@ what)`, which names the file in errors.
 **Hooks for packs**
 
 - `modules/events.js`: `on`, `emit`. Anything said or done out loud
-  emits `speech` (`{ room, speaker, kind, text, to }`) so NPCs can follow
+  emits `speech` (`{ room, speaker, kind, text, parts, to }`) so NPCs can follow
   the conversation (`modules/npcs/conversation.js`).
 - Registries: `registerCommand`, `registerBehavior` (NPCs),
   `registerCheckResolver`, `registerQuitBlocker` (`modules/commands/quit.js`),
@@ -127,6 +127,9 @@ what)`, which names the file in errors.
   NPC knows and would share.
 - `modules/senses.js`: `canSense(character, sense)` before anyone
   perceives anything; `registerSenseLayer` for states that change senses.
+- `modules/commands/emote.js`: `emoteParts` (quoted is said, the rest
+  done) and `perceivedEmote(parts, { sees, hears })` for anyone who might
+  get only part of an emote. An emote isn't sight-only.
 
 **Tests**
 

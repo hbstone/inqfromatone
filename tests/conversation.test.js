@@ -95,6 +95,53 @@ const view = (npc, asker, room) => brainContext(npc, { asker, room, time: TIME, 
     );
 }
 
+// Speech inside an emote needs hearing; the rest needs sight
+const PEARLS = ['clutches', 'her', 'pearls.', '"Well,', 'I', 'never!"'];
+{
+    // Sees, can't hear: what she did, not what she said
+    const { world, yard, keeper, alice } = setUp({ ...KEEPER, senses: { hearing: false } });
+    emote(world, PEARLS, alice);
+    const [line] = recentTalk(keeper);
+    assert.equal(line.kind, 'emote');
+    assert.equal(line.by.seenAs, 'Alice');
+    assert.deepEqual(line.parts, [{ said: false, text: 'clutches her pearls.' }, { unheard: true }]);
+    // The game's marker is outside the player's quoted words, so typing
+    // it can't pass for the real thing
+    emote(world, ['leans', 'in.', '(says', 'something', 'you', "can't", 'hear)'], alice);
+    const text = renderBrainContext(view(keeper, alice, yard), { asked: 'Hm?' });
+    assert.match(text, /^- The one asking \(doing\): "clutches her pearls\." \(says something you can't hear\)$/m);
+    assert.match(text, /^- The one asking \(doing\): "leans in\. \(says something you can't hear\)"$/m);
+}
+{
+    // Hears, can't see: what she said, from someone unseen; a wordless
+    // emote isn't noticed at all
+    const { world, yard, keeper, alice } = setUp({ ...KEEPER, senses: { sight: false } });
+    emote(world, PEARLS, alice);
+    emote(world, ['waves.'], alice);
+    const talk = recentTalk(keeper);
+    assert.equal(talk.length, 1);
+    assert.equal(talk[0].kind, 'say');
+    assert.equal(talk[0].text, 'Well, I never!');
+    const text = renderBrainContext(view(keeper, alice, yard), { asked: 'Hm?' });
+    assert.match(text, /^- Someone you couldn't see said: "Well, I never!"$/m);
+    assert.ok(!/The one asking said/.test(text), "not tied to the asker, whom it didn't see say it");
+}
+{
+    // A discreet NPC keeps an unseen voice out of everyone's context (it
+    // can't know whose exchange it was) without counting it as something
+    // it's keeping back
+    const { world, yard, keeper, alice } = setUp({
+        ...KEEPER,
+        senses: { sight: false },
+        discretion: { sharesWhen: { sentiment: { min: 1 } } },
+    });
+    emote(world, PEARLS, alice);
+    const toAlice = view(keeper, alice, yard);
+    assert.equal(toAlice.conversation.length, 0);
+    assert.equal(toAlice.withheld, 0);
+    assert.ok(!/rather not tell/.test(renderBrainContext(toAlice, { asked: 'Hm?' })));
+}
+
 // The latest RECENT_MAX lines, from the last RECENT_MINUTES game minutes
 {
     const { yard, keeper, alice } = setUp();
