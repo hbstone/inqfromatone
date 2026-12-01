@@ -10,5 +10,8 @@ everyone:
 
   You say to a mustachioed bartender, "The stage is running late."
 
-Some NPCs remember what's said straight to them, and may repeat it when
-someone asks.
+An NPC you speak to with sayto answers if what you say touches on
+something it would talk about when asked, so "sayto keeper I found a
+key" works as well as "ask keeper about the key". Otherwise it
+acknowledges you, usually with a nod. Some NPCs remember what's said
+straight to them, and may repeat it when someone asks.

@@ -27,7 +27,13 @@
 // An NPC that keeps hearsay ("hearsay": true) also answers from what it's
 // been told, after people and before loose topics: told "The stage is
 // running late", it answers "ask about the stage" with who said so and
-// when. Being told something gets its "toldReply" (default: a nod).
+// when.
+//
+// `sayto <npc> <message>` gets the same topics as `ask`, so a statement
+// can bring up what a question would ("sayto keeper I found a key" and
+// "ask keeper about the key" both find the key topic). With no topic it
+// gets the NPC's "toldReply" (default: a nod), since it was told
+// something rather than asked (see hearTold).
 //
 // A discreet NPC keeps what it knows (sightings, hearsay) to itself unless
 // its "discretion" says otherwise, and says so with its refusal rather than
@@ -70,9 +76,11 @@
 // to its senses instead (modules/senses.js): the sleeping groundskeeper
 // can't hear.
 import { getGameTime } from '../gameClock.js';
-import { nameFor } from '../naming.js';
+import { capitalizeFirst } from '../color.js';
+import { guard } from '../guard.js';
+import { nameFor, tellRoom } from '../naming.js';
 import { currentRoutineEntry } from './routine.js';
-import { heardAnswer, recallHeard, recallSighting, rememberTold, sightingAnswer } from './knowledge.js';
+import { heardAnswer, recallHeard, recallSighting, rememberSaid, rememberTold, sightingAnswer } from './knowledge.js';
 import { canSense } from '../senses.js';
 import { route } from './switchboard.js';
 import { validateWhen, whenHolds } from '../conditions.js';
@@ -185,22 +193,36 @@ function currentDialogue(npc, hour) {
  * Which answer an NPC gives to a question.
  * @param {import("../Npc.js").Npc} npc
  * @param {string} asked - What the player asked about, as typed.
- * @param {{ asker?: object, room?: object, time?: object, hour?: number, now?: number }} [context] -
+ * @param {{ asker?: object, room?: object, time?: object, hour?: number, now?: number, kind?: "ask"|"say" }} [context] -
  *   Who's asking and where (for sightings and conditions); time (the game
- *   clock's), hour and now (game minutes) are overridable for tests.
+ *   clock's), hour and now (game minutes) are overridable for tests. kind:
+ *   "ask", or "say" for something said to it (see hearTold).
  * @returns {{ says?: string, emote?: string }|{ pending: Promise<{ says?: string, emote?: string }> }}
  *   The answer, or for an escalated question, the promise of one (see
  *   switchboard.js).
  */
-export function answerFor(npc, asked, { asker, room, time = getGameTime(), hour = time.hour, now } = {}) {
+export function answerFor(npc, asked, { asker, room, time = getGameTime(), hour = time.hour, now, kind = 'ask' } = {}) {
     const dialogue = currentDialogue(npc, hour);
-    const context = { npc, asker, room, time };
+    const context = { npc, asker, room, time, kind };
     const scripted = (answer) => route(npc, asked, answer, context);
     const topics = (dialogue.topics ?? []).filter((t) => whenHolds(t.when, context));
     const question = wordsOf(asked).join(' ');
     const exact = topics.find((t) => t.keywords.some((k) => wordsOf(k).join(' ') === question));
     if (exact) {
         return scripted(exact);
+    }
+    const padded = ` ${normalizeText(asked)} `;
+    const topic = () => topics.find((t) => t.keywords.some((k) => padded.includes(` ${normalizeText(k)} `)));
+    if (kind === 'say') {
+        // Told something: a topic it mentions, else the NPC's reaction to
+        // being told things (at a post with its own dialogue, the post's
+        // unknownTopic: the sleeping groundskeeper snores on). The default
+        // nod is only for NPCs that talk at all: a dog doesn't nod along.
+        const talks = npc.hearsay || npc.toldReply || npc.topics.length > 0 || npc.unknownTopic;
+        const fallback = talks ? DEFAULT_TOLD : null;
+        const told = dialogue === npc ? (npc.toldReply ?? fallback) : (dialogue.unknownTopic ?? fallback);
+        const found = topic() ?? told;
+        return found ? scripted(found) : null;
     }
     if (dialogue === npc && npc.sightings) {
         const sighting = recallSighting(npc, asked, asker, now);
@@ -218,33 +240,78 @@ export function answerFor(npc, asked, { asker, room, time = getGameTime(), hour 
                 : (npc.discretion.refusal ?? DEFAULT_REFUSAL);
         }
     }
-    const padded = ` ${normalizeText(asked)} `;
-    const topic = topics.find((t) => t.keywords.some((k) => padded.includes(` ${normalizeText(k)} `)));
-    return scripted(topic ?? dialogue.unknownTopic ?? DEFAULT_UNKNOWN);
+    return scripted(topic() ?? dialogue.unknownTopic ?? DEFAULT_UNKNOWN);
 }
 
 /**
- * Someone says something straight to an NPC (`sayto`). One that keeps
- * hearsay remembers it if it can hear right now. How it reacts: at a
- * routine post with its own dialogue, that post's unknownTopic if any (the
- * sleeping groundskeeper snores on); else its toldReply, if it heard.
+ * Show an NPC's answer now, or, for one a higher tier is still working on,
+ * when it comes: to the whole room, as long as the NPC and the speaker are
+ * both still there to have the conversation. One the higher tier wrote, the
+ * NPC remembers saying (see knowledge.js's rememberSaid).
+ * @param {object|null} reply - From answerFor or hearTold.
+ * @param {{ npc: object, speaker: object, room: object, heard: string, kind?: 'ask'|'say' }} conversation -
+ *   heard: what was asked or said, as typed.
+ * @returns {object|null} The answer to show now, if there is one.
+ */
+export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask' }) {
+    if (!reply?.pending) {
+        return reply ?? null;
+    }
+    reply.pending.then((later) =>
+        guard(`answer from ${npc.templateId}`, () => {
+            const here = (c) => c.roomId === room.id && room.characters.includes(c);
+            if (!here(npc) || !here(speaker)) {
+                return;
+            }
+            tellRoom(room, (viewer) => answerLines(npc, later, viewer).map(capitalizeFirst).join('\n'));
+            if (later.higherTier) {
+                rememberSaid(
+                    npc,
+                    speaker,
+                    heard,
+                    later,
+                    later.higherTier.drewOn,
+                    undefined,
+                    kind === 'say' ? 'said' : 'asked',
+                );
+            }
+        }),
+    );
+    return null;
+}
+
+/**
+ * Someone says something straight to an NPC (`sayto`). If it can hear
+ * right now, it answers like `ask` would, from its topics (a keyword
+ * anywhere in what was said, escalating if the topic does), except that
+ * with no topic it gives its toldReply (default: a nod) rather than its
+ * unknownTopic: told something, it acknowledges it rather than not
+ * knowing. A toldReply marked "escalate" lets a higher tier answer
+ * anything said to it. What it has seen and heard is for `ask` only.
+ * One that keeps hearsay also remembers what was said. One that can't
+ * hear doesn't react, except at a routine post with its own dialogue,
+ * whose unknownTopic shows what it's doing (the sleeping groundskeeper
+ * snores on).
  * @param {import("../Npc.js").Npc} npc
  * @param {object} speaker
  * @param {string} message
- * @param {{ hour?: number, now?: number }} [context] - For tests.
- * @returns {{ says?: string, emote?: string }|null} How the NPC reacts, if
- *   at all.
+ * @param {{ room?: object, time?: object, hour?: number, now?: number }} [context] - room for
+ *   a higher tier; the rest for tests.
+ * @returns {object|null} How the NPC reacts, if at all: an answer, or
+ *   { pending } for a higher tier's (see answerNowOrLater).
  */
-export function hearTold(npc, speaker, message, { hour = getGameTime().hour, now } = {}) {
-    const heard = npc.hearsay && canSense(npc, 'hearing', hour);
-    if (heard) {
+export function hearTold(npc, speaker, message, { room, time = getGameTime(), hour = time.hour, now } = {}) {
+    if (!canSense(npc, 'hearing', hour)) {
+        // Didn't hear it. At a post with its own dialogue, the post's
+        // unknownTopic still shows what it's doing (snoring on).
+        const dialogue = currentDialogue(npc, hour);
+        return dialogue === npc ? null : (dialogue.unknownTopic ?? null);
+    }
+    const reply = answerFor(npc, message, { asker: speaker, room, time, hour, now, kind: 'say' });
+    if (npc.hearsay) {
         rememberTold(npc, speaker, message, now);
     }
-    const dialogue = currentDialogue(npc, hour);
-    if (dialogue !== npc) {
-        return dialogue.unknownTopic;
-    }
-    return heard ? (npc.toldReply ?? DEFAULT_TOLD) : null;
+    return reply;
 }
 
 /**

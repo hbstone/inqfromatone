@@ -342,13 +342,16 @@ export function rememberTold(npc, speaker, message, now = gameMinutes()) {
  *   for the answer told it about (see brainContext.js), so it only comes
  *   up again with someone it would tell all that to.
  * @param {number} [now] - Game minutes.
+ * @param {'asked'|'said'} [how] - Whether they asked about `asked` (ask) or
+ *   said it to the NPC (sayto).
  */
-export function rememberSaid(npc, asker, asked, answer, drewOn = [], now = gameMinutes()) {
+export function rememberSaid(npc, asker, asked, answer, drewOn = [], now = gameMinutes(), how = 'asked') {
     npc.knowledge.said ??= [];
     npc.knowledge.said.push({
         kind: 'said',
         to: { key: subjectKey(asker), seenAs: nameFor(asker, npc) },
         asked: cap(asked, HEARD_MAX_LENGTH),
+        ...(how === 'said' ? { how } : {}),
         ...(answer.emote ? { emote: cap(answer.emote, SAID_MAX_LENGTH) } : {}),
         ...(answer.says ? { says: cap(answer.says, SAID_MAX_LENGTH) } : {}),
         drewOn: [...new Set(drewOn)],

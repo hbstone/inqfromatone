@@ -8,10 +8,8 @@
 // and the asker are both still there to have the conversation. Then the
 // NPC remembers what it said (see modules/npcs/knowledge.js).
 import { capitalizeFirst } from '../color.js';
-import { guard } from '../guard.js';
 import { findCharacter, nameFor, tellRoom } from '../naming.js';
-import { answerFor, answerLines } from '../npcs/dialogue.js';
-import { rememberSaid } from '../npcs/knowledge.js';
+import { answerFor, answerLines, answerNowOrLater } from '../npcs/dialogue.js';
 
 const USAGE = 'Usage: ask <someone> about <topic>';
 
@@ -34,27 +32,18 @@ export const ask = (world, args, character) => {
         return `Ask ${nameFor(target, character)} about what?`;
     }
 
-    const reply = target.isNpc ? answerFor(target, topic, { asker: character, room }) : null;
-    const answer = reply?.pending ? null : reply;
-    if (reply?.pending) {
-        reply.pending.then((later) => guard(`answer from ${target.templateId}`, () => deliverLater(later)));
-    }
+    const answer = target.isNpc
+        ? answerNowOrLater(answerFor(target, topic, { asker: character, room }), {
+              npc: target,
+              speaker: character,
+              room,
+              heard: topic,
+          })
+        : null;
 
     // One block per viewer: the question, then the NPC's answer, if any.
     const block = (question, viewer) =>
         [question, ...(answer ? answerLines(target, answer, viewer) : [])].map(capitalizeFirst).join('\n');
-
-    // An answer that took a while: to everyone in the room, asker included.
-    // One the higher tier wrote, the NPC remembers saying.
-    function deliverLater(later) {
-        const here = (c) => c.roomId === room.id && room.characters.includes(c);
-        if (here(target) && here(character)) {
-            tellRoom(room, (viewer) => answerLines(target, later, viewer).map(capitalizeFirst).join('\n'));
-            if (later.higherTier) {
-                rememberSaid(target, character, topic, later, later.higherTier.drewOn);
-            }
-        }
-    }
 
     tellRoom(
         room,
