@@ -10,7 +10,8 @@
         "lint:check": "eslint .",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
-        "test": "node --test"
+        "test": "node --test",
+        "playtest": "node scripts/playtest.js"
     },
     "author": "",
     "license": "MIT",

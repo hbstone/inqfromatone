@@ -6,12 +6,16 @@
 // read these as their default directories. Tests pass their own
 // directories instead, and anything that reaches for a default before a
 // game is set throws rather than writing somewhere unexpected.
+//
+// MUD_SAVES_DIR moves the whole saves folder somewhere else: the playtest
+// script (scripts/playtest.js) points it at a throwaway folder, so a test
+// run never touches real characters.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const REPO_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const SAVES_ROOT = path.join(REPO_ROOT, 'saves');
+const SAVES_ROOT = process.env.MUD_SAVES_DIR ? path.resolve(process.env.MUD_SAVES_DIR) : path.join(REPO_ROOT, 'saves');
 
 let gameDir = null;
 

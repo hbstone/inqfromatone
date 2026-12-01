@@ -130,6 +130,8 @@ what)`, which names the file in errors.
 
 - `tests/helpers.js`: `fakeSocket`, `makeCharacter(name, props)`,
   `lastMessage`.
+- To see a change in the running game: `pnpm playtest <scene.json>` (the
+  `playtest` skill), with throwaway saves and the AI tier off by default.
 
 **Single-use for now; promote on a second caller:** `bareName` in
 `packs/western/lib/tip.js` (an item name minus a/an/the/some), and the
