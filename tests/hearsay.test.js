@@ -17,6 +17,9 @@ import {
     rememberTold,
     saveNpcKnowledge,
 } from '../modules/npcs/knowledge.js';
+import { setHigherTier } from '../modules/npcs/switchboard.js';
+import { renderBrainContext } from '../modules/npcs/brainContext.js';
+import { reset as resetScheduler } from '../modules/scheduler.js';
 import { makeCharacter, lastMessage } from './helpers.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hearsay-'));
@@ -99,12 +102,18 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
         toldReply: { emote: 'grunts.', says: "I'll keep it in mind." },
     });
     assert.equal(
-        reply(sayto(world, ['bartender', 'whiskey', 'prices', 'went', 'up'], alice)),
+        reply(sayto(world, ['bartender', 'the', 'stage', 'is', 'late'], alice)),
         `A mustachioed bartender grunts.\nA mustachioed bartender says, "I'll keep it in mind."`,
+    );
+    // Told something that mentions a topic, it answers from the topic, as
+    // if asked
+    assert.equal(
+        reply(sayto(world, ['bartender', 'whiskey', 'prices', 'went', 'up'], alice)),
+        'A mustachioed bartender says, "Only whiskey in town."',
     );
     assert.match(reply(ask(world, ['bartender', 'whiskey'], baeron)), /Only whiskey in town/);
     assert.match(reply(ask(world, ['bartender', 'whiskey', 'prices'], baeron)), /told me just now: 'Whiskey prices/);
-    assert.equal(bartender.knowledge.heard.length, 1);
+    assert.equal(bartender.knowledge.heard.length, 2);
 }
 
 // The latest mention wins; forgotten after a game day; long speeches are
@@ -175,6 +184,50 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
     const later = new Npc(BARTENDER, 'test/town/saloon');
     loadNpcKnowledge({ npcs: [later] }, dir, 1000 + MEMORY_MINUTES + 1);
     assert.deepEqual(later.knowledge.heard, []);
+}
+
+// sayto escalates like ask: a statement mentioning an escalating topic goes
+// to the higher tier, told it was said (not asked); the answer comes a
+// moment later and is remembered as said. An escalating toldReply lets it
+// answer anything said to it.
+{
+    const keeper = {
+        ...BARTENDER,
+        topics: [{ keywords: ['key'], escalate: true, says: 'Lost one.' }],
+        toldReply: { emote: 'nods.', escalate: true },
+    };
+    const { world, bartender, alice } = setUp(keeper);
+    const requests = [];
+    setHigherTier((request) => {
+        requests.push(request);
+        return { says: 'Brass, you say? Might be mine.' };
+    });
+    try {
+        assert.equal(
+            sayto(world, ['bartender', 'I', 'found', 'a', 'brass', 'key'], alice),
+            'You say to a mustachioed bartender, "I found a brass key."',
+            'the answer comes later',
+        );
+        await new Promise(setImmediate);
+        assert.equal(lastMessage(alice), 'A mustachioed bartender says, "Brass, you say? Might be mine."');
+        assert.equal(requests[0].fallback.says, 'Lost one.');
+        assert.equal(requests[0].context.kind, 'say');
+        assert.match(
+            renderBrainContext(requests[0].view, { asked: requests[0].asked, kind: 'say' }),
+            /^They say to you: "I found a brass key\."$/m,
+        );
+        assert.deepEqual(
+            bartender.knowledge.said.map(({ asked, how }) => ({ asked, how })),
+            [{ asked: 'I found a brass key.', how: 'said' }],
+        );
+
+        sayto(world, ['bartender', 'nice', 'weather'], alice);
+        await new Promise(setImmediate);
+        assert.equal(requests[1].fallback.emote, 'nods.', 'no topic: the escalating toldReply');
+    } finally {
+        setHigherTier(null);
+        resetScheduler();
+    }
 }
 
 // A malformed toldReply fails at startup

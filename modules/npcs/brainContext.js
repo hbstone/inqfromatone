@@ -137,6 +137,7 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
         to: entry.to.seenAs,
         toAsker: Boolean(asker && subjectKey(asker) === entry.to.key),
         asked: entry.asked,
+        how: entry.how ?? 'asked',
         emote: entry.emote ?? null,
         says: entry.says ?? null,
         when: howLongAgo(entry.at, now),
@@ -227,10 +228,11 @@ function sightingLine(s) {
  * quoted (see playerText). Ends with the question, the topic's notes and the
  * scripted answer, when given.
  * @param {ReturnType<typeof brainContext>} view
- * @param {{ asked?: string, fallback?: { says?: string, emote?: string, notes?: string } }} [question]
+ * @param {{ asked?: string, fallback?: { says?: string, emote?: string, notes?: string }, kind?: "ask"|"say" }} [question] -
+ *   kind: whether it was asked about (ask) or said to the NPC (sayto).
  * @returns {string}
  */
-export function renderBrainContext(view, { asked, fallback } = {}) {
+export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {}) {
     const lines = [`You are ${view.self.name}.`];
     if (view.self.persona) {
         lines.push(`Who you are: ${view.self.persona}`);
@@ -283,7 +285,7 @@ export function renderBrainContext(view, { asked, fallback } = {}) {
             ...view.said.map((s) => {
                 const to = s.toAsker ? 'the one asking' : quoted(s.to);
                 const said = [s.emote && `(${quoted(s.emote)})`, s.says && quoted(s.says)].filter(Boolean);
-                return `- To ${to}, ${s.when}, asked about ${quoted(s.asked)}: ${said.join(' ')}`;
+                return `- To ${to}, ${s.when}, ${s.how === 'said' ? 'when they said' : 'asked about'} ${quoted(s.asked)}: ${said.join(' ')}`;
             }),
         );
     }
@@ -292,7 +294,7 @@ export function renderBrainContext(view, { asked, fallback } = {}) {
     }
 
     if (asked !== undefined) {
-        lines.push('', `They ask you about: ${quoted(asked)}`);
+        lines.push('', kind === 'say' ? `They say to you: ${quoted(asked)}` : `They ask you about: ${quoted(asked)}`);
     }
     if (fallback?.notes) {
         lines.push(`What you know about that (the asker hasn't been told any of it): ${fallback.notes}`);

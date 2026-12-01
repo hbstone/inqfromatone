@@ -52,7 +52,7 @@ export const EMOTE_MAX = 200;
 const HOUR_MS = 60 * 60 * 1000; // for hourly budget
 const MAX_TOKENS = 2048; // room for a little thinking and a JSON answer
 
-export const SYSTEM_PROMPT = `You voice one non-player character in a text roleplaying game (a MUD), answering a question a player's character just asked them out loud. The user message describes who you are, where and when, who is asking, and what you know.
+export const SYSTEM_PROMPT = `You voice one non-player character in a text roleplaying game (a MUD), answering what a player's character just asked or said to them out loud. The user message describes who you are, where and when, who is asking, and what you know.
 
 How to answer:
 - Stay in character. Answer as this person would, in their own voice, in one or two short sentences of plain speech: no narration, no markdown.
@@ -162,7 +162,9 @@ export function createClaudeTier({
                 model,
                 max_tokens: MAX_TOKENS,
                 system: SYSTEM_PROMPT,
-                messages: [{ role: 'user', content: renderBrainContext(view, { asked, fallback }) }],
+                messages: [
+                    { role: 'user', content: renderBrainContext(view, { asked, fallback, kind: context.kind }) },
+                ],
                 output_config: { effort: 'low', format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
             });
         } catch (err) {

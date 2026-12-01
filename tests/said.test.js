@@ -84,12 +84,20 @@ const view = (npc, asker, room, now = NOW) => brainContext(npc, { asker, room, t
             to: 'Alice',
             toAsker: false,
             asked: 'the key',
+            how: 'asked',
             emote: 'squints.',
             says: 'Brass, it was.',
             when: 'just now',
         },
     ]);
     assert.equal(view(npc, alice, saloon).said[0].toAsker, true);
+
+    // Said to it (sayto) rather than asked: shown that way
+    rememberSaid(npc, dave, 'I found a brass key.', { says: 'Did you now.' }, [], NOW - 5, 'said');
+    assert.match(
+        renderBrainContext(view(npc, alice, saloon)),
+        /^- To "Dave", just now, when they said "I found a brass key\.": "Did you now\."$/m,
+    );
 
     const text = (asker) => renderBrainContext(view(npc, asker, saloon));
     assert.match(text(dave), /^What you have said lately when asked \(.*not a script.*\):$/m);

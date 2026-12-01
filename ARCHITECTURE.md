@@ -1013,11 +1013,21 @@ A mustachioed bartender says, "A bearded man told me a little while ago: 'The st
   Overhearing could be a separate opt-in trait later.
 - **Only if it can hear** right now (see "Senses"): asleep, the
   groundskeeper takes nothing in.
-- **Reaction:** the NPC's `toldReply` (an emote and/or line, checked at
-  startup like topics), else a nod. At a routine post with its own
-  dialogue, that post's `unknownTopic` instead, if any: the sleeping
-  groundskeeper snores on. How it reacts and whether it heard are
-  separate: an NPC awake at such a post still remembers.
+- **Reaction:** `sayto` gets the same topics as `ask` (`hearTold` calls
+  `answerFor` with `kind: "say"`), so a statement can bring up what a
+  question would: "sayto keeper I found a brass key" finds the key topic,
+  escalating if it does. Only topics: what the NPC has seen and heard is
+  for `ask`. With no topic, the NPC's `toldReply` (an emote and/or line,
+  checked at startup like topics), else a nod, but only from an NPC that
+  talks at all (topics, an `unknownTopic`, a `toldReply` or hearsay); a
+  dog doesn't nod along. A `toldReply` marked `"escalate": true` lets a
+  higher tier answer anything said to that NPC, which is how content
+  picks the NPCs worth a conversation. At a routine post with its own
+  dialogue, the post's topics, and its `unknownTopic` instead of the
+  `toldReply`: the sleeping groundskeeper snores on. An NPC that can't
+  hear doesn't react. A higher tier's answer arrives a moment later, as
+  for `ask` (`answerNowOrLater`, shared by both), is told it was said
+  ("They say to you: ..."), and is remembered as said.
 - **Recall:** every word of the question has to be in what was said; the
   latest such thing wins. It's quoted with who said it, as the NPC saw
   them, and when ("You told me" for the asker's own words). In `ask` it
