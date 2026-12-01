@@ -2,6 +2,7 @@
 //
 //   node scripts/playtest.js scripts/playtests/prompt-redraw.json
 //   node scripts/playtest.js my-scene.json --ai    (lets NPCs use Claude)
+//   node scripts/playtest.js my-scene.json --time=night --speed=120
 //
 // Starts server.js on a spare port with a throwaway saves folder
 // (MUD_SAVES_DIR), so real characters are never touched; logs each player
@@ -17,6 +18,10 @@
 //
 //   {
 //     "game": "default",                      optional, as for GAME
+//     "time": "dusk",                         optional: start time, "13:30", "9"
+//                                             or a phase (MUD_START_TIME)
+//     "timeSpeed": 120,                       optional: game minutes per real
+//                                             minute (MUD_TIME_SPEED)
 //     "players": {
 //       "Alice": { "shortdesc": "a tall woman" },   description, password optional
 //       "Bob": {}
@@ -30,6 +35,9 @@
 //
 // Players log in one after another before the steps, in the order listed,
 // and all start in the game's starting room.
+//
+// Without "time" the game clock follows the real clock, so NPC routines
+// depend on when it's run; give a time for anything that depends on one.
 import { spawn } from 'child_process';
 import fs from 'fs';
 import net from 'net';
@@ -44,11 +52,15 @@ const SETTLE_MS = 1_000; // after the last step: late lines and prompt redraws
 const args = process.argv.slice(2);
 const scenePath = args.find((arg) => !arg.startsWith('--'));
 const useAi = args.includes('--ai');
+const flag = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 if (!scenePath) {
-    console.error('Usage: node scripts/playtest.js <scene.json> [--ai]');
+    console.error('Usage: node scripts/playtest.js <scene.json> [--ai] [--time=dusk|13:30] [--speed=60]');
     process.exit(2);
 }
 const scene = JSON.parse(fs.readFileSync(scenePath, 'utf8'));
+// The flags win over the scene's own settings.
+const startTime = flag('time') ?? scene.time;
+const timeSpeed = flag('speed') ?? scene.timeSpeed;
 
 const started = Date.now();
 const elapsed = () => `+${((Date.now() - started) / 1000).toFixed(1)}s`;
@@ -68,6 +80,15 @@ function startServer(port, savesDir) {
     const env = { ...process.env, PORT: String(port), MUD_SAVES_DIR: savesDir };
     if (scene.game) {
         env.GAME = scene.game;
+    }
+    // Never inherit a clock override from the shell: a scene's time is its own.
+    delete env.MUD_START_TIME;
+    delete env.MUD_TIME_SPEED;
+    if (startTime !== undefined) {
+        env.MUD_START_TIME = String(startTime);
+    }
+    if (timeSpeed !== undefined) {
+        env.MUD_TIME_SPEED = String(timeSpeed);
     }
     if (!useAi) {
         delete env.MUD_ANTHROPIC_API_KEY;

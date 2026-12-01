@@ -5,7 +5,8 @@
 // saving, it keeps moving while the server is down (a restart doesn't
 // freeze the world at the hour it went down), and everyone - including
 // players coordinating outside the game ("meet at dusk") - sees the same
-// clock.
+// clock. For testing, overrideClock shifts it to a time of day and/or runs
+// it at another speed (MUD_START_TIME, MUD_TIME_SPEED).
 //
 // The engine owns only the mechanism: a 24-hour day, a day count, and
 // named phases with an optional broadcast message. Everything themed lives
@@ -36,6 +37,9 @@ const CHECK_INTERVAL_MS = 1000;
 
 let speed = 1;
 let phases = []; // sorted by startHour
+// Game minutes added to the wall-clock reckoning, from overrideClock (for
+// testing a time of day without waiting for it). 0 normally.
+let offsetMinutes = 0;
 
 // When no pack has a time.json: real-time speed, no named phases.
 const NO_TIME_SETTINGS = { speed: 1, phases: [] };
@@ -72,6 +76,55 @@ export function loadTimeSettings(source = defaultContentDirs()) {
     }
     speed = settings.speed;
     phases = [...(settings.phases ?? [])].sort((a, b) => a.startHour - b.startHour);
+    offsetMinutes = 0;
+}
+
+/**
+ * Set the clock to a time of day, run it at another speed, or both, for
+ * testing: what happens at dusk, without waiting for dusk. Game.js applies
+ * MUD_START_TIME and MUD_TIME_SPEED with this at startup. The day count
+ * stays as it was, only the time of day moves (so NPC memories in saves
+ * aren't thrown days off), and the clock runs on from there.
+ * @param {{ startTime?: string, speed?: number }} overrides - startTime is
+ *   "13:30", "9", or a phase name ("dusk"); speed replaces the pack's.
+ * @param {number} [now] - Real time in ms.
+ * @returns {{ day: number, hour: number, minute: number, phase: string|null }} The time now.
+ */
+export function overrideClock({ startTime, speed: newSpeed } = {}, now = Date.now()) {
+    const current = gameMinutes(now);
+    let target = current;
+    if (startTime !== undefined) {
+        const dayStart = Math.floor(current / MINUTES_PER_DAY) * MINUTES_PER_DAY;
+        target = dayStart + parseTimeOfDay(startTime);
+    }
+    if (newSpeed !== undefined) {
+        if (!(newSpeed > 0)) {
+            throw new Error(`The clock's speed must be a positive number, got ${newSpeed}.`);
+        }
+        speed = newSpeed;
+    }
+    offsetMinutes = 0;
+    offsetMinutes = target - gameMinutes(now);
+    return getGameTime(now);
+}
+
+// Minutes into the day for "13:30", "9" or a phase name.
+function parseTimeOfDay(text) {
+    const value = String(text).trim();
+    const phaseHour = getPhaseStartHour(value.toLowerCase());
+    if (phaseHour !== null) {
+        return phaseHour * 60;
+    }
+    const match = value.match(/^(\d{1,2})(?::(\d{2}))?$/);
+    const hour = Number(match?.[1]);
+    const minute = Number(match?.[2] ?? 0);
+    if (!match || hour > 23 || minute > 59) {
+        const names = phases.map((phase) => phase.name).join(', ');
+        throw new Error(
+            `Can't read the start time "${value}": use "13:30", "9"${names ? `, or a phase (${names})` : ''}.`,
+        );
+    }
+    return hour * 60 + minute;
 }
 
 // The phase in effect at an hour: the latest one that's started by then.
@@ -104,7 +157,7 @@ export function getPhaseStartHour(name) {
  * @returns {number}
  */
 export function gameMinutes(now = Date.now()) {
-    return Math.floor(((now - EPOCH) * speed) / MS_PER_MINUTE);
+    return Math.floor(((now - EPOCH) * speed) / MS_PER_MINUTE) + offsetMinutes;
 }
 
 /**

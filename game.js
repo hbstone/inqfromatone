@@ -11,7 +11,8 @@ import { disconnectCharacter } from './modules/commands/quit.js';
 import { loadRoomStates, saveWorld, startWorldSaveTicker } from './modules/worldPersistence.js';
 import { guard } from './modules/guard.js';
 import { start as startScheduler } from './modules/scheduler.js';
-import { loadTimeSettings, startGameClock } from './modules/gameClock.js';
+import { formatClock } from './modules/commands/time.js';
+import { loadTimeSettings, overrideClock, startGameClock } from './modules/gameClock.js';
 import { writeToSocket } from './modules/utils.js';
 import { createLoginHandler } from './modules/login.js';
 import { loadFeatures } from './modules/content/loadFeatures.js';
@@ -35,6 +36,7 @@ loadNpcKnowledge(world); // what NPCs remember seeing (see modules/npcs/knowledg
 watchForSightings(); // and keep noticing who comes and goes
 loadStatDefinitions(contentDirs.map((dir) => path.join(dir, 'stats'))); // Load stat definitions (which stats exist, starting values, roles)
 loadTimeSettings(contentDirs); // Load time-of-day settings (speed, named phases)
+applyClockOverrides(); // MUD_START_TIME / MUD_TIME_SPEED, for testing a time of day (see gameClock.js)
 const features = loadFeatures(contentDirs); // optional engine features this game switches on (packs' features.json)
 if (features.recognition) {
     enableRecognition(); // strangers by short description; remember/forget/rename/shortdesc (see modules/recognition/)
@@ -45,6 +47,21 @@ startWorldSaveTicker(world); // periodic checkpoint: dirty rooms + every in-worl
 startGameClock(world); // hour/phase-change events and phase messages (see gameClock.js)
 startNpcBehaviors(world); // NPCs wander and chatter (see modules/npcs/behaviors.js)
 startScheduler(); // drives every job above in real time (see scheduler.js)
+
+// Testing a time of day without waiting for it: MUD_START_TIME ("13:30",
+// "9" or a phase name) and/or MUD_TIME_SPEED (game minutes per real
+// minute, replacing the pack's). Said out loud, so nobody forgets it's on.
+function applyClockOverrides(env = process.env) {
+    const startTime = env.MUD_START_TIME || undefined;
+    const speed = env.MUD_TIME_SPEED ? Number(env.MUD_TIME_SPEED) : undefined;
+    if (startTime === undefined && speed === undefined) {
+        return;
+    }
+    const now = overrideClock({ startTime, speed });
+    const phase = now.phase ? ` (${now.phase})` : '';
+    const pace = speed === undefined ? '' : `, at speed ${speed}`;
+    console.log(`Game clock overridden: it's ${formatClock(now.hour, now.minute)}${phase}${pace}.`);
+}
 
 const handleLogin = createLoginHandler({ world, startingRoomKey });
 

@@ -5,7 +5,7 @@ import path from 'path';
 import { World } from '../modules/World.js';
 import { on } from '../modules/events.js';
 import { advance, reset } from '../modules/scheduler.js';
-import { loadTimeSettings, getGameTime, startGameClock } from '../modules/gameClock.js';
+import { loadTimeSettings, getGameTime, overrideClock, startGameClock } from '../modules/gameClock.js';
 import { time, formatClock } from '../modules/commands/time.js';
 
 const EPOCH = Date.parse('2026-01-01T00:00:00Z');
@@ -107,6 +107,47 @@ try {
         assert.match(time(), /^It is \d{1,2}:\d\d[ap]m \(day\)\.$/);
         loadTimeSettings(settings({ speed: 1, phases: [] }));
         assert.match(time(), /^It is \d{1,2}:\d\d[ap]m\.$/);
+    }
+
+    // Overriding the clock for testing: a start time moves only the time
+    // of day (same day), then the clock runs on from there
+    {
+        loadTimeSettings(
+            settings({
+                speed: 4,
+                phases: [
+                    { name: 'day', startHour: 7 },
+                    { name: 'dusk', startHour: 18 },
+                    { name: 'night', startHour: 20 },
+                ],
+            }),
+        );
+        const now = EPOCH + 30 * HOUR + 15 * MINUTE; // day 6, 1am at speed 4
+        const before = getGameTime(now);
+        assert.deepEqual(overrideClock({ startTime: '13:30' }, now), {
+            day: before.day,
+            hour: 13,
+            minute: 30,
+            phase: 'day',
+        });
+        assert.equal(getGameTime(now + 15 * MINUTE).hour, 14, 'still speed 4');
+
+        assert.equal(overrideClock({ startTime: 'Dusk' }, now).hour, 18, 'a phase name, any case');
+        assert.equal(overrideClock({ startTime: '9' }, now).hour, 9);
+        assert.equal(overrideClock({ startTime: '0:00' }, now).day, before.day);
+
+        // A speed alone keeps the time it was, and runs faster from there
+        loadTimeSettings(settings({ speed: 4, phases: [] }));
+        const was = getGameTime(now);
+        assert.deepEqual(overrideClock({ speed: 60 }, now), was);
+        assert.equal(getGameTime(now + MINUTE).hour, was.hour + 1, 'an hour a minute');
+
+        assert.throws(() => overrideClock({ startTime: '25:00' }, now), /Can't read the start time "25:00"/);
+        assert.throws(() => overrideClock({ startTime: 'teatime' }, now), /Can't read the start time/);
+        assert.throws(() => overrideClock({ speed: 0 }, now), /positive number/);
+
+        loadTimeSettings(settings({ speed: 1, phases: [] }));
+        assert.deepEqual(getGameTime(EPOCH), { day: 1, hour: 0, minute: 0, phase: null }, 'reloading clears it');
     }
 
     // The real content file loads

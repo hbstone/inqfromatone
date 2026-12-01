@@ -738,6 +738,18 @@ duplicate verbs.
 
 Phase messages skip people in indoor rooms (see "Zones" below).
 
+**Testing a time of day** without waiting for it: `MUD_START_TIME` sets
+the game time at startup (`"13:30"`, `"9"`, or a phase name like `dusk`)
+and `MUD_TIME_SPEED` replaces the pack's speed, both applied by
+`overrideClock` and announced in the console. A start time keeps the day
+count and moves only the hour, so NPC memories in saves aren't thrown
+days out; then the clock runs on as usual. A speed alone keeps the
+current time and runs faster from there: at 120, nightfall comes in
+seconds and the groundskeeper can be watched walking off to bed. Playtest
+scenes set them with `"time"`/`"timeSpeed"` or `--time=`/`--speed=`. Meant
+for testing: against real saves, a shifted clock makes NPC memories look
+newer or older than they are.
+
 ## Zones
 
 A zone is a named group of rooms, one folder each:
@@ -1601,8 +1613,9 @@ logged in as new characters, a scene's steps (`do` a command, `wait`), and
 each player's screen printed with timestamps, prompts included. For
 checking a change in the running game rather than only in unit tests, by
 hand or by Claude (the project's `playtest` skill). The AI tier is off
-unless `--ai` is given, so a playtest costs nothing by default. Examples
-are in `scripts/playtests/`.
+unless `--ai` is given, so a playtest costs nothing by default. A scene
+can set the time of day and clock speed (see "Scheduler and game
+clock"). Examples are in `scripts/playtests/`.
 
 **The old `content/` folder is now `packs/starter/content/`.** Earlier
 sections of this document that mention `content/...` paths mean that pack.
