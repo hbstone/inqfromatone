@@ -39,34 +39,127 @@ import { endSentence } from '../text.js';
 // verb/modifier keyword lexicon.
 const TARGET_TOKEN = /^([@#])((?:\d+[.*])?\w+)(.*)$/;
 
-// Resolves one token. Returns { text } on success (including the
-// "someone"/"something" fallback), { character, trailing } for an @ that
-// found someone - named per viewer when the emote is sent, since people
-// may know them by different names (see modules/naming.js) - or { error }
-// when a qualified # asked for more than exists - the caller aborts the
-// whole emote on that.
+// Quoted text in an emote is spoken; the rest is done. Double quotes only,
+// straight or curly, so apostrophes ("the dog's bowl") never open one, and
+// an unclosed quote runs to the end of the line. Only what the player
+// typed is scanned: a resolved @/# name is never split, even if content
+// gave it quote marks (a sign reading "Keep Out").
+const OPENS = new Set(['"', '“']);
+const CLOSES = new Set(['"', '”']);
+
+/**
+ * An emote split into what's done and what's said, in order:
+ * 'nods. "Sure," and turns away.' ->
+ * [{ said: false, text: 'nods.' }, { said: true, text: 'Sure,' },
+ *  { said: false, text: 'and turns away.' }]. Empty parts are dropped.
+ * @param {string|{ text: string, name?: boolean }[]} emoteText - The text,
+ *   or the pieces it was built from (a name: true piece isn't scanned).
+ * @returns {{ said: boolean, text: string }[]}
+ */
+export function emoteParts(emoteText) {
+    const pieces = typeof emoteText === 'string' ? [{ text: emoteText }] : emoteText;
+    const parts = [];
+    let inQuote = false;
+    let current = '';
+    const flush = () => {
+        const trimmed = current.trim();
+        if (trimmed) {
+            parts.push({ said: inQuote, text: trimmed });
+        }
+        current = '';
+    };
+    for (const piece of pieces) {
+        if (piece.name) {
+            current += piece.text;
+            continue;
+        }
+        for (const ch of piece.text) {
+            if (inQuote ? CLOSES.has(ch) : OPENS.has(ch)) {
+                flush();
+                inQuote = !inQuote;
+            } else {
+                current += ch;
+            }
+        }
+    }
+    flush();
+    return parts;
+}
+
+export const UNHEARD = "(says something you can't hear)";
+
+/**
+ * What someone gets of an emote, given what they can sense. Seeing without
+ * hearing keeps what's done, each run of speech becoming { unheard: true }
+ * (shown as UNHEARD); hearing without seeing keeps only the speech, with
+ * "…" where something happened between two quotes. Anything that isn't in
+ * quotes counts as seen, sounds included: telling "boots echoing" apart
+ * from "smiles" isn't attempted.
+ * @param {{ said: boolean, text: string }[]} parts - From emoteParts.
+ * @param {{ sees: boolean, hears: boolean }} senses
+ * @returns {{ parts: ({ said: boolean, text: string }|{ unheard: true })[] }
+ *   | { heard: string, unseen: true } | null} - parts when they saw it
+ *   (all of it if they heard too); heard when only the speech came through,
+ *   from someone unseen; null when nothing did.
+ */
+export function perceivedEmote(parts, { sees, hears }) {
+    if (sees) {
+        if (hears) {
+            return { parts };
+        }
+        const seen = [];
+        for (const part of parts) {
+            if (!part.said) {
+                seen.push(part);
+            } else if (!seen.at(-1)?.unheard) {
+                seen.push({ unheard: true });
+            }
+        }
+        return { parts: seen };
+    }
+    if (!hears) {
+        return null;
+    }
+    let heard = '';
+    let gap = false;
+    for (const part of parts) {
+        if (!part.said) {
+            gap = heard !== '';
+        } else {
+            heard += heard ? `${gap ? ' …' : ''} ${part.text}` : part.text;
+            gap = false;
+        }
+    }
+    return heard ? { heard, unseen: true } : null;
+}
+
+// Resolves one token into pieces of text. A name (an @ that found someone,
+// named per viewer since people may know them by different names - see
+// modules/naming.js - or a # item list, or the "someone"/"something"
+// fallback) is a name: true piece, which emoteParts never splits. Returns
+// { error } when a qualified # asked for more than exists - the caller
+// aborts the whole emote on that.
 function resolveToken(token, character, room) {
     const match = token.match(TARGET_TOKEN);
     if (!match) {
-        return { text: token };
+        return { pieces: () => [{ text: token }] };
     }
 
     const [, sigil, keywordToken, trailing] = match;
+    const named = (name) => (viewer) => [{ text: name(viewer), name: true }, { text: trailing }];
 
     if (sigil === '@') {
         // No ordinal/cardinal for @ yet - plain (fuzzy) keyword only.
         const target = findCharacter(character, room.characters, keywordToken);
-        return target ? { character: target, trailing } : { text: 'someone' + trailing };
+        return { pieces: named((viewer) => (target ? nameFor(target, viewer) : 'someone')) };
     }
 
     const { matches, error } = resolveItemToken(keywordToken, [character.inventory, room.inventory]);
     if (error) {
         return { error };
     }
-    if (matches.length === 0) {
-        return { text: 'something' + trailing };
-    }
-    return { text: formatItemList(matches.map(previewMatch)) + trailing };
+    const items = matches.length === 0 ? 'something' : formatItemList(matches.map(previewMatch));
+    return { pieces: named(() => items) };
 }
 
 export const emote = (world, args, character) => {
@@ -84,13 +177,22 @@ export const emote = (world, args, character) => {
         resolvedTokens.push(resolved);
     }
 
+    // The emote as pieces for one viewer, the sentence finished.
+    const piecesFor = (viewer) => {
+        const pieces = resolvedTokens.flatMap((t, i) => [...(i ? [{ text: ' ' }] : []), ...t.pieces(viewer)]);
+        const text = pieces.map((p) => p.text).join('');
+        const ended = endSentence(text);
+        return ended === text ? pieces : [...pieces, { text: ended.slice(text.length) }];
+    };
     const textFor = (viewer) =>
-        endSentence(
-            resolvedTokens.map((t) => (t.character ? nameFor(t.character, viewer) + t.trailing : t.text)).join(' '),
-        );
+        piecesFor(viewer)
+            .map((p) => p.text)
+            .join('');
+    const partsFor = (viewer) => emoteParts(piecesFor(viewer));
 
     tellRoom(room, (viewer) => `${nameFor(character, viewer)} ${textFor(viewer)}`, [character]);
-    emit('speech', { room, speaker: character, kind: 'emote', text: textFor }); // see modules/npcs/conversation.js
+    // see modules/npcs/conversation.js
+    emit('speech', { room, speaker: character, kind: 'emote', text: textFor, parts: partsFor });
 
     return `${nameFor(character, character)} ${textFor(character)}`;
 };

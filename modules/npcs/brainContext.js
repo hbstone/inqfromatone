@@ -30,6 +30,7 @@ import { stripColors } from '../color.js';
 import { nameFor } from '../naming.js';
 import { presenceOf } from '../presence.js';
 import { canSense } from '../senses.js';
+import { UNHEARD } from '../commands/emote.js';
 import { howLongAgo, MEMORY_MINUTES } from './knowledge.js';
 import { recentTalk } from './conversation.js';
 import { acquaintanceOf, subjectKey, willShare } from './relationships.js';
@@ -140,19 +141,29 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
     // as held back.
     const askerKey = asker ? subjectKey(asker) : null;
     const withAsker = (line) =>
-        line.by ? line.by.key === askerKey && (line.toNpc || !line.to) : line.to?.key === askerKey;
+        line.by
+            ? line.by.key !== null && line.by.key === askerKey && (line.toNpc || !line.to)
+            : line.to?.key === askerKey;
     const talk = recentTalk(npc, now).filter((line) => {
         if (!npc.discretion || withAsker(line)) {
             return true;
+        }
+        // A voice it couldn't place: it can't tell whose exchange that was,
+        // so it's left out, but it isn't something it's keeping back.
+        if (line.by?.key === null) {
+            return false;
         }
         withheld += 1;
         return false;
     });
     const conversation = talk.map((line) => ({
         by: line.by?.seenAs ?? null,
-        byAsker: Boolean(line.by && line.by.key === askerKey),
+        byAsker: Boolean(line.by?.key && line.by.key === askerKey),
+        // Heard without seeing who: an emote's speech (see conversation.js).
+        unseen: Boolean(line.by && line.by.key === null),
         kind: line.kind,
         text: line.text ?? null,
+        parts: line.parts ?? null,
         to: line.toNpc ? 'you' : (line.to?.seenAs ?? null),
         toAsker: Boolean(line.to && line.to.key === askerKey),
         emote: line.emote ?? null,
@@ -258,14 +269,25 @@ function sightingLine(s) {
 // players wrote what they said, and the NPC's own answers may be a model's
 // words, shaped by a player's question.
 function talkLine(line) {
-    const who = line.by === null ? 'You' : line.byAsker ? 'The one asking' : quoted(line.by);
+    const who = line.unseen
+        ? "Someone you couldn't see"
+        : line.by === null
+          ? 'You'
+          : line.byAsker
+            ? 'The one asking'
+            : quoted(line.by);
     const to = line.to === 'you' ? 'you' : line.toAsker ? 'the one asking' : line.to && quoted(line.to);
     if (line.kind === 'answer') {
         const answer = [line.emote && `(${quoted(line.emote)})`, line.says && quoted(line.says)].filter(Boolean);
         return `- ${who}${to ? `, to ${to}` : ''}: ${answer.join(' ')}`;
     }
     if (line.kind === 'emote') {
-        return `- ${who} (doing): ${quoted(line.text)}`;
+        // Seen but not all heard: the game's marker sits outside the quotes,
+        // so it can't be mistaken for (or faked by) what a player typed.
+        const doing = line.parts
+            ? line.parts.map((p) => (p.unheard ? UNHEARD : quoted(p.text))).join(' ')
+            : quoted(line.text);
+        return `- ${who} (doing): ${doing}`;
     }
     if (line.kind === 'ask') {
         return `- ${who} asked ${to ?? 'someone'} about ${quoted(line.text)}`;

@@ -1122,6 +1122,25 @@ count.
   say a sleeper still smells smoke, and so scents and perfumes later only
   need to check it.
 
+**Emotes and the senses.** On an RP server speech often comes inside an
+emote (`emote clutches her pearls. "Well, I never!"`), so an emote isn't
+all sight. `emote.js`'s `emoteParts` splits it: double-quoted text
+(straight or curly; an unclosed quote runs to the end) is said, the rest
+is done. Only what the player typed is scanned; a name resolved from `@`
+or `#` is kept whole even if content put quotes in it. The `speech`
+event carries the split per viewer (`parts`).
+`perceivedEmote(parts, { sees, hears })` gives what someone with only one
+of the two gets: seeing keeps the action, each run of speech becoming an
+`{ unheard: true }` part (shown as "(says something you can't hear)",
+outside any player-quoted text, so a player can't fake it); hearing keeps
+only the quotes, with "…" only where something happened between them,
+flagged as from someone unseen. NPC conversation records use it now; anything else that
+shows an emote to someone who might not see or hear (players, once their
+senses are checked) should use it too, rather than treating an emote as
+one sight-only string. Everything outside quotes counts as seen, sounds
+included ("heavy boots echoing"): working out which actions make noise
+isn't attempted.
+
 Booleans for now. Partial senses could replace a boolean with a number
 later without changing content that says `false`: dim hearing that only
 a shout gets through, or a sleeper catching scraps of talk with words
@@ -1369,12 +1388,18 @@ What's just been said and done near an NPC
 conversation instead of each line on its own.
 
 - **A `speech` event** from `say`, `sayto`, `ask`, `emote` and NPC
-  answers (`{ room, speaker, kind, text, to, answer }`, with `text` a
-  function of the viewer for an emote, which names people per viewer).
+  answers (`{ room, speaker, kind, text, parts, to, answer }`, with `text` a
+  function of the viewer for an emote, which names people per viewer, and
+  `parts` its said/done split, also per viewer).
   Anything new that's said or done out loud should emit it too.
 - **Kept by NPCs that can escalate** (`escalates`: a topic,
   `unknownTopic` or `toldReply` marked to), as they perceive it: speech
-  if they can hear, emotes if they can see, their own answers always.
+  if they can hear, their own answers always. An emote is split (see
+  "Emotes and the senses" under Senses): one that sees but can't hear
+  gets the action with each quote marked as unheard; one that hears but
+  can't see gets only the quotes, from "someone you couldn't see", which
+  a discreet NPC leaves out for everyone since it can't tell whose
+  exchange it was (not counted as held back: it isn't keeping a secret).
   Recorded as it happens, so an NPC knows only what was said while it was
   there. The latest 12 lines from the last 30 game minutes; never saved.
 - **In the context:** "What has been said and done around you just now",

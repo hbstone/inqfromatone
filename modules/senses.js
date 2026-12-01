@@ -17,7 +17,8 @@
 //
 // Nothing checks a player's senses yet: messages reach everyone in the room
 // regardless. A player sleeping (and "dim" senses, like hearing scraps of
-// talk in your sleep) needs messages to say which sense they reach.
+// talk in your sleep) needs messages to say which sense they reach. An
+// emote reaches two: see emote.js's perceivedEmote.
 
 export const SENSES = ['sight', 'hearing', 'smell'];
 

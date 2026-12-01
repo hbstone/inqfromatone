@@ -1,7 +1,8 @@
 import assert from 'assert/strict';
 import { World } from '../modules/World.js';
 import { Item } from '../modules/Item.js';
-import { emote } from '../modules/commands/emote.js';
+import { emote, emoteParts, perceivedEmote } from '../modules/commands/emote.js';
+import { on } from '../modules/events.js';
 import { makeCharacter, lastMessage } from './helpers.js';
 
 function setUpRoom() {
@@ -161,6 +162,81 @@ function setUpRoom() {
 
     assert.equal(emote(world, ['waves', 'at', '@bae'], alice), 'Alice waves at Baeron.');
     assert.equal(emote(world, ['hefts', '#bri'], alice), 'Alice hefts a 0.5 lb brick.');
+}
+
+// Quoted is said, the rest is done, in order; several quotes, quotes
+// mid-phrase, curly quotes and an unclosed quote all split the same way.
+// Apostrophes don't open a quote.
+{
+    const LONG =
+        'walks slowly toward her, heavy boots echoing about the room. "For you, the day I graced your village ' +
+        'was the most important day of your life." He pauses for a languid breath. "But for me, it was Tuesday."';
+    assert.deepEqual(emoteParts(LONG), [
+        { said: false, text: 'walks slowly toward her, heavy boots echoing about the room.' },
+        { said: true, text: 'For you, the day I graced your village was the most important day of your life.' },
+        { said: false, text: 'He pauses for a languid breath.' },
+        { said: true, text: 'But for me, it was Tuesday.' },
+    ]);
+    assert.deepEqual(emoteParts('shrugs, "Sure," and turns away.'), [
+        { said: false, text: 'shrugs,' },
+        { said: true, text: 'Sure,' },
+        { said: false, text: 'and turns away.' },
+    ]);
+    assert.deepEqual(emoteParts('“Hush,” she breathes.'), [
+        { said: true, text: 'Hush,' },
+        { said: false, text: 'she breathes.' },
+    ]);
+    assert.deepEqual(emoteParts('clutches her pearls. "Well, I never'), [
+        { said: false, text: 'clutches her pearls.' },
+        { said: true, text: 'Well, I never' },
+    ]);
+    assert.deepEqual(emoteParts("fills the dog's bowl."), [{ said: false, text: "fills the dog's bowl." }]);
+    assert.deepEqual(emoteParts('waves. ""'), [{ said: false, text: 'waves.' }]);
+
+    // Each sense gets its part: seeing marks each run of speech, hearing
+    // keeps only the speech (from someone unseen), neither gets nothing
+    const parts = emoteParts(LONG);
+    assert.deepEqual(perceivedEmote(parts, { sees: true, hears: true }), { parts });
+    assert.deepEqual(perceivedEmote(parts, { sees: true, hears: false }), {
+        parts: [parts[0], { unheard: true }, parts[2], { unheard: true }],
+    });
+    assert.deepEqual(perceivedEmote(parts, { sees: false, hears: true }), {
+        heard: 'For you, the day I graced your village was the most important day of your life. … But for me, it was Tuesday.',
+        unseen: true,
+    });
+    assert.equal(perceivedEmote(parts, { sees: false, hears: false }), null);
+    assert.equal(
+        perceivedEmote(emoteParts('waves.'), { sees: false, hears: true }),
+        null,
+        'nothing said: nothing heard',
+    );
+
+    // "…" only where something happened between two quotes; back-to-back
+    // quotes are one unheard remark
+    const twice = emoteParts('"Hi." "Bye." and leaves.');
+    assert.deepEqual(perceivedEmote(twice, { sees: false, hears: true }), { heard: 'Hi. Bye.', unseen: true });
+    assert.deepEqual(perceivedEmote(twice, { sees: true, hears: false }), {
+        parts: [{ unheard: true }, { said: false, text: 'and leaves.' }],
+    });
+}
+
+// A name resolved from @ or # is never split for quotes, even if content
+// gave it some; what the player typed around it still is
+{
+    const { world, room, alice, baeron } = setUpRoom();
+    room.inventory.push(new Item('a sign reading "Keep Out"', 'A sign.', ['sign']));
+    const parts = [];
+    on('speech', (speech) => parts.push(speech.parts(baeron))); // the last emote in this file
+    assert.equal(
+        emote(world, ['points', 'at', '#sign.', '"Can', 'you', 'read?"'], alice),
+        'Alice points at a sign reading "Keep Out". "Can you read?"',
+    );
+    assert.deepEqual(parts, [
+        [
+            { said: false, text: 'points at a sign reading "Keep Out".' },
+            { said: true, text: 'Can you read?' },
+        ],
+    ]);
 }
 
 console.log('All tests passed');
