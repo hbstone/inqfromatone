@@ -1,0 +1,14 @@
+{
+    "time": "19:40",
+    "timeSpeed": 120,
+    "players": {
+        "Alice": { "shortdesc": "a tall woman in a green coat" }
+    },
+    "steps": [
+        { "as": "Alice", "do": "south" },
+        { "as": "Alice", "do": "time" },
+        { "wait": 25000 },
+        { "as": "Alice", "do": "time" },
+        { "as": "Alice", "do": "look" }
+    ]
+}
