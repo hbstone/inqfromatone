@@ -1,11 +1,20 @@
 import assert from 'assert/strict';
 import { Npc } from '../modules/Npc.js';
 import { registerCondition, validateWhen, whenHolds } from '../modules/conditions.js';
-import { answerFor, answerLines, validateDialogue } from '../modules/npcs/dialogue.js';
+import { answerFor, answerLines, retryNote, validateDialogue } from '../modules/npcs/dialogue.js';
 import { brainContext, renderBrainContext } from '../modules/npcs/brainContext.js';
-import { DEFAULT_THINKING, ESCALATION_TIMEOUT_MS, NOT_YET, setHigherTier } from '../modules/npcs/switchboard.js';
+import {
+    DEFAULT_THINKING,
+    ESCALATION_TIMEOUT_MS,
+    NOT_YET,
+    notYet,
+    setHigherTier,
+} from '../modules/npcs/switchboard.js';
 import { advance, reset as resetScheduler } from '../modules/scheduler.js';
-import { makeCharacter } from './helpers.js';
+import { World } from '../modules/World.js';
+import { ask } from '../modules/commands/ask.js';
+import { stripColors } from '../modules/color.js';
+import { makeCharacter, lastMessage } from './helpers.js';
 
 const NIGHT = { hour: 22, phase: 'night' };
 const DAY = { hour: 12, phase: 'day' };
@@ -146,7 +155,11 @@ const PROSPECTOR = {
     setHigherTier(() => new Promise((resolve) => (answer = resolve)));
     try {
         const first = answerFor(npc, 'key', { time: DAY });
-        assert.equal(answerFor(npc, 'key', { time: DAY }), DEFAULT_THINKING);
+        assert.deepEqual(
+            answerFor(npc, 'key', { time: DAY }),
+            { ...DEFAULT_THINKING, retry: { inMs: null } },
+            'how long the other answer takes, nobody knows',
+        );
         answer({ says: 'Brass.' });
         assert.equal((await first.pending).says, 'Brass.');
         assert.ok(answerFor(npc, 'key', { time: DAY }).pending, 'asked again once it answered');
@@ -167,9 +180,53 @@ const PROSPECTOR = {
     setHigherTier(() => NOT_YET);
     try {
         const reply = await answerFor(npc, 'key', { time: DAY }).pending;
-        assert.equal(reply, DEFAULT_THINKING);
+        assert.deepEqual(reply, { ...DEFAULT_THINKING, retry: { inMs: null } });
         assert.equal(reply.higherTier, undefined);
         assert.equal(npc.escalating, false);
+
+        setHigherTier(() => notYet(4200));
+        assert.deepEqual((await answerFor(npc, 'key', { time: DAY }).pending).retry, { inMs: 4200 });
+    } finally {
+        setHigherTier(null);
+        resetScheduler();
+    }
+}
+
+// The pause is for the room; only the asker is told, out of character, to
+// ask again, and when
+{
+    const npc = new Npc(PROSPECTOR, 'test/town/saloon');
+    const alice = makeCharacter('Alice');
+    const pause = { ...DEFAULT_THINKING, retry: { inMs: 11_200 } };
+    assert.deepEqual(answerLines(npc, pause, makeCharacter('Bob'), alice), [
+        'a red-nosed prospector pauses, thinking it over.',
+    ]);
+    assert.deepEqual(answerLines(npc, pause, alice, alice), [
+        'a red-nosed prospector pauses, thinking it over.',
+        "{c(OOC: they can't answer that just yet. Try again in 12 seconds.){x",
+    ]);
+    assert.equal(retryNote(null), "{c(OOC: they can't answer that just yet. Try again in a few seconds.){x");
+    assert.match(retryNote(900), /in 1 second\./);
+}
+
+// Through ask: busy with someone else's question, the NPC pauses for the
+// room, and the asker gets the note
+{
+    const world = new World();
+    world.addRoom('Saloon', 'A saloon.', 'test/town/saloon');
+    const saloon = world.getRoomById('test/town/saloon');
+    const npc = new Npc({ ...PROSPECTOR, keywords: ['prospector'] }, saloon.id);
+    const alice = makeCharacter('Alice');
+    const bob = makeCharacter('Bob');
+    for (const c of [npc, alice, bob]) {
+        saloon.addCharacter(c);
+    }
+    setHigherTier(() => new Promise(() => {})); // still thinking about Alice's
+    try {
+        ask(world, ['prospector', 'about', 'key'], alice);
+        const result = ask(world, ['prospector', 'about', 'key'], bob);
+        assert.match(stripColors(result), /pauses, thinking it over\.\n\(OOC: .* Try again in a few seconds\.\)$/);
+        assert.doesNotMatch(lastMessage(alice), /OOC/, "Alice sees the pause, not Bob's note");
     } finally {
         setHigherTier(null);
         resetScheduler();

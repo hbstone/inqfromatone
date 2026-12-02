@@ -282,7 +282,7 @@ export function answerNowOrLater(reply, { world, npc, speaker, room, heard, kind
                 return;
             }
             const left = audience ? room.characters.filter((c) => c !== speaker && !audience(c)) : [];
-            tellRoom(room, (viewer) => answerLines(npc, later, viewer).map(capitalizeFirst).join('\n'), left);
+            tellRoom(room, (viewer) => answerLines(npc, later, viewer, speaker).map(capitalizeFirst).join('\n'), left);
             emit('speech', { room, speaker: npc, kind: 'answer', answer: later, to: speaker, audience }); // see conversation.js
             const did =
                 later.action && world ? performAction(world, npc, later.action, { asker: speaker, room }) : null;
@@ -361,13 +361,16 @@ export function hearGiven(npc, giver, gift, { room, time = getGameTime(), hour =
 }
 
 /**
- * An answer as lines for one viewer: the emote, then the spoken line.
+ * An answer as lines for one viewer: the emote, then the spoken line. For
+ * an NPC that can't answer just yet (switchboard.js's `retry`), the asker
+ * also gets an out-of-character note to ask again, in its own color.
  * @param {object} npc
- * @param {{ says?: string, emote?: string }} answer
+ * @param {{ says?: string, emote?: string, retry?: { inMs: number|null } }} answer
  * @param {object} viewer
+ * @param {object} [asker] - Who it answers, for the note.
  * @returns {string[]}
  */
-export function answerLines(npc, answer, viewer) {
+export function answerLines(npc, answer, viewer, asker) {
     const name = nameFor(npc, viewer);
     const lines = [];
     if (answer.emote) {
@@ -376,5 +379,15 @@ export function answerLines(npc, answer, viewer) {
     if (answer.says) {
         lines.push(`${name} says, "${answer.says}"`);
     }
+    if (answer.retry && viewer === asker) {
+        lines.push(retryNote(answer.retry.inMs));
+    }
     return lines;
+}
+
+/** "(OOC: ... Try again in 12 seconds.)", in dark cyan. */
+export function retryNote(inMs) {
+    const seconds = inMs > 0 ? Math.ceil(inMs / 1000) : null;
+    const when = seconds ? `in ${seconds} second${seconds === 1 ? '' : 's'}` : 'in a few seconds';
+    return `{c(OOC: they can't answer that just yet. Try again ${when}.){x`;
 }

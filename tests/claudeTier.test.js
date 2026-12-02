@@ -15,7 +15,7 @@ import {
     aiTierStatus,
 } from '../modules/npcs/claudeTier.js';
 import { readAiLog } from '../modules/npcs/aiUsage.js';
-import { NOT_YET } from '../modules/npcs/switchboard.js';
+import { notYet } from '../modules/npcs/switchboard.js';
 import { makeCharacter } from './helpers.js';
 
 const TIME = { hour: 12, phase: 'day' };
@@ -129,8 +129,9 @@ function setUp(reply, options = {}) {
     const { client, ask, logged, advance } = setUp(() => replying({ emote: '', says: 'Hm.' }));
     const alice = makeCharacter('Alice');
     assert.ok(await ask(alice));
-    advance(ASKER_COOLDOWN_MS - 1);
-    assert.equal(await ask(alice), NOT_YET);
+    advance(ASKER_COOLDOWN_MS - 1000);
+    assert.deepEqual(await ask(alice), notYet(1000), 'with how long is left');
+    advance(999);
     assert.equal(logged.at(-1).outcome, 'asker cooling down');
     assert.ok(await ask(makeCharacter('Baeron')));
     advance(1);

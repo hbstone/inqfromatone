@@ -45,7 +45,7 @@ export const ask = (world, args, character) => {
 
     // One block per viewer: the question, then the NPC's answer, if any.
     const block = (question, viewer) =>
-        [question, ...(answer ? answerLines(target, answer, viewer) : [])].map(capitalizeFirst).join('\n');
+        [question, ...(answer ? answerLines(target, answer, viewer, character) : [])].map(capitalizeFirst).join('\n');
 
     tellRoom(
         room,

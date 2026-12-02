@@ -32,8 +32,11 @@
 //
 // "Not yet" isn't "I don't know": rather than its scripted line, which
 // mid-conversation reads like forgetting, the NPC shows it's thinking (its
-// content's "thinking", else DEFAULT_THINKING), so the player knows to
-// give it a moment and ask again.
+// content's "thinking", else DEFAULT_THINKING). That alone reads as if the
+// answer will come by itself, so it's marked `retry: { inMs }` (null when
+// nobody knows how long), and the asker alone is told out of character to
+// ask again (see dialogue.js's answerLines). A tier that knows how long
+// returns notYet(ms) rather than NOT_YET.
 //
 // An answer from the higher tier comes back marked `higherTier: { drewOn }`
 // (who the view told it about), so the caller can have the NPC remember
@@ -48,10 +51,17 @@ export const ESCALATION_TIMEOUT_MS = 10_000;
 // What a higher tier returns for "ask me again in a moment".
 export const NOT_YET = Object.freeze({ notYet: true });
 
+/**
+ * "Ask me again in `ms` milliseconds", from a higher tier that knows.
+ * @param {number} ms
+ */
+export const notYet = (ms) => ({ notYet: true, retryInMs: ms });
+
 // No voice of its own, so it suits any NPC.
 export const DEFAULT_THINKING = Object.freeze({ emote: 'pauses, thinking it over.' });
 
-const thinking = (npc) => npc.thinking ?? DEFAULT_THINKING;
+// The NPC's pause, for the room, marked so the asker is told to ask again.
+const thinking = (npc, inMs = null) => ({ ...(npc.thinking ?? DEFAULT_THINKING), retry: { inMs } });
 
 let higherTier = null;
 
@@ -104,7 +114,7 @@ function escalate(handler, npc, asked, fallback, context) {
         };
         guardAsync(`higher tier for ${npc.templateId}`, request, null).then((better) => {
             if (better?.notYet === true) {
-                finish(thinking(npc));
+                finish(thinking(npc, better.retryInMs ?? null));
                 return;
             }
             const answer = asAnswer(better);
