@@ -329,10 +329,9 @@ contents. `in`/`from` are optional/cosmetic, stripped the same way
 `give.js` already strips a leading `to` - the container keyword is just
 whatever comes after the item keyword. All three find the container by
 keyword in the character's own inventory first, then the room floor -
-same order `look` already searched in. `get` and `put` also find one
-that's being worn (a belt pouch), after the inventory - and none of them
-reach into a
-container that's itself stowed inside another container; it has to come
+same order `look` already searched in. `get` and `put` look first among
+what's being worn (a belt pouch), then those two - and none of them
+reach into a container that's itself stowed inside another container; it has to come
 out first.
 
 Not built yet: character carry-weight/encumbrance (no character-side max

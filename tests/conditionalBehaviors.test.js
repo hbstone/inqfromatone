@@ -154,6 +154,17 @@ function setUp(template) {
     assert.equal(get(world, ['pipe', 'from', 'pouch'], alice), 'You get a clay pipe from a belt pouch.');
     assert.deepEqual(names(alice.inventory), ['a clay pipe']);
     alice.inventory.length = 0;
+
+    // Worn first: a pouch on the belt wins over one in hand or on the floor
+    const carried = pouch();
+    carried.name = 'a spare pouch';
+    alice.inventory.push(carried, pipe());
+    assert.equal(put(world, ['pipe', 'pouch'], alice), 'You put a clay pipe in a belt pouch.');
+    carried.inventory.push(pipe());
+    assert.equal(get(world, ['pipe', 'pouch'], alice), 'You get a clay pipe from a belt pouch.');
+    assert.equal(carried.inventory.length, 1, 'the carried pouch untouched');
+    alice.inventory.length = 0;
+
     assert.equal(
         put(world, ['pouch', 'pouch'], alice),
         "You don't have that and don't see it here.",

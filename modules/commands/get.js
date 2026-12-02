@@ -40,14 +40,13 @@ function getFromRoom(room, character, itemToken) {
 
 // `get <item> [from] <container>` - "from" is optional/cosmetic, stripped
 // the same way give.js strips "to". The container itself is found by
-// keyword in the character's own inventory first, then what they're
-// wearing (a belt pouch), then the room floor. Doesn't reach into a
-// container that's itself stowed inside another container; take it out
-// first.
+// keyword among what the character is wearing first (a belt pouch), then
+// their inventory, then the room floor. Doesn't reach into a container
+// that's itself stowed inside another container; take it out first.
 function getFromContainer(room, character, itemToken, containerToken) {
     const containerResult = resolveItemToken(containerToken, [
-        character.inventory,
         Object.values(character.equipment),
+        character.inventory,
         room.inventory,
     ]);
     if (containerResult.error) {
