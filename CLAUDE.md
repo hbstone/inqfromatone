@@ -45,6 +45,13 @@ a message, saving a file), check this list and grep for the obvious name.
   for something else too (NPC sightings).
 - `modules/commands/say.js`: `formatSpeech` (capitalized, ends a sentence),
   for anything said out loud.
+- `modules/npcs/dialogue.js`: an NPC's reaction to someone, for any verb
+  that addresses one (`ask`, `sayto`, `give`): `answerFor`, `hearTold`,
+  `hearGiven` pick it; `answerNowOrLater` shows it now or when a higher
+  tier answers (`audience` for who gets it, if not everyone);
+  `answerLines` renders it.
+- `notice.js`'s `tellNoticed(notices, render, { then })` puts a reaction
+  after the suspicious note, in the same message.
 
 **Movement**
 

@@ -72,12 +72,16 @@ export function noticesIn(room, actor, action, exclude = []) {
  * appended for those who caught the actor trying not to be seen.
  * @param {Map<object, string>} notices - From noticesIn.
  * @param {(viewer: object) => string} render
+ * @param {{ then?: (viewer: object) => string }} [options] - then: lines
+ *   that follow in the same message, after the note (someone's reaction
+ *   to what was done).
  */
-export function tellNoticed(notices, render) {
+export function tellNoticed(notices, render, { then } = {}) {
     for (const [viewer, outcome] of notices) {
         if (outcome !== 'unnoticed') {
             const line = render(viewer);
-            sendTo(viewer, outcome === 'suspicious' ? `${line} ${suspiciousNote}` : line);
+            const noted = outcome === 'suspicious' ? `${line} ${suspiciousNote}` : line;
+            sendTo(viewer, [noted, then?.(viewer)].filter(Boolean).join('\n'));
         }
     }
 }

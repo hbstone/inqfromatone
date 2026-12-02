@@ -21,7 +21,9 @@
 // "items" list, "key" is the same pack's item and "pack/key" another's.
 //
 // NPCs are spawned fresh from these templates every boot, one per entry in
-// a room's "npcs" list - they aren't saved (see modules/Npc.js).
+// a room's "npcs" list - they aren't saved (see modules/Npc.js). An NPC's
+// "carries" lists items like a room's "items" does: what it starts with,
+// until it has saved belongings (see modules/npcs/belongings.js).
 import fs from 'fs';
 import path from 'path';
 import { Item } from '../Item.js';
@@ -90,6 +92,35 @@ function namespaceItems(entries, pack) {
         }
         assertValidKey(entry.key, 'item');
         return { ...entry, key: `${pack}/${entry.key}` };
+    });
+}
+
+// A new Item from its items.json definition.
+function makeItem(itemData) {
+    return new Item(itemData.name, itemData.description, itemData.keywords ?? [], {
+        size: itemData.size,
+        weight: itemData.weight,
+        container: itemData.container ?? null,
+        equip: itemData.equip ?? null,
+        stackable: itemData.stackable ?? false,
+    });
+}
+
+// An NPC's "accepts" and "carries", checked; carries resolved to item ids.
+function npcItemRefs(npcData, npcId, pack, items) {
+    if (npcData.accepts !== undefined && typeof npcData.accepts !== 'boolean') {
+        throw new Error(`NPC "${npcId}": "accepts" must be true or false.`);
+    }
+    const carries = npcData.carries ?? [];
+    if (!Array.isArray(carries) || !carries.every((ref) => typeof ref === 'string' && ref)) {
+        throw new Error(`NPC "${npcId}": "carries" must be a list of item keys.`);
+    }
+    return carries.map((ref) => {
+        const itemId = resolveItemRef(ref, pack);
+        if (!items.has(itemId)) {
+            throw new Error(`NPC "${npcId}" carries "${ref}", but there's no item "${itemId}".`);
+        }
+        return itemId;
     });
 }
 
@@ -194,6 +225,7 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
             npcTemplates.set(npcId, {
                 ...npcData,
                 id: npcId,
+                carries: npcItemRefs(npcData, npcId, pack, items),
                 // Posts are written like exits: a bare key is in the NPC's own zone
                 routine: (npcData.routine ?? []).map((entry) => ({
                     ...entry,
@@ -272,6 +304,7 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
 
     // Second pass: wire up exits and place items, now that every room id
     // is guaranteed to resolve.
+    const spawned = new Set(); // NPC ids spawned so far
     for (const { pack, zoneKey, zoneId, rooms } of zones) {
         for (const roomData of rooms) {
             if (!roomData.key || !roomData.name) continue;
@@ -297,16 +330,7 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
                 // same "list it N times" convention already used for
                 // non-stackable proof content like the bricks - collapse into
                 // one stack at load time instead of staying N separate objects.
-                addItem(
-                    room.inventory,
-                    new Item(itemData.name, itemData.description, itemData.keywords ?? [], {
-                        size: itemData.size,
-                        weight: itemData.weight,
-                        container: itemData.container ?? null,
-                        equip: itemData.equip ?? null,
-                        stackable: itemData.stackable ?? false,
-                    }),
-                );
+                addItem(room.inventory, makeItem(itemData));
             }
 
             for (const npcRef of roomData.npcs ?? []) {
@@ -315,7 +339,19 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
                     console.warn(`Skipping NPC "${npcRef}" in room "${room.id}": no such NPC defined.`);
                     continue;
                 }
-                const npc = new Npc(template, room.id);
+                // Belongings are saved per NPC id (see belongings.js), so
+                // two of one that has any would share, and copy, them.
+                if ((template.accepts || template.carries.length > 0) && spawned.has(template.id)) {
+                    throw new Error(
+                        `NPC "${template.id}" is listed in more than one place, but it carries or accepts items, which are saved per NPC. Make a near-identical NPC with its own key for each place.`,
+                    );
+                }
+                spawned.add(template.id);
+                const carrying = [];
+                for (const itemId of template.carries) {
+                    addItem(carrying, makeItem(items.get(itemId)));
+                }
+                const npc = new Npc({ ...template, carrying }, room.id);
                 room.addCharacter(npc);
                 world.npcs.push(npc);
             }

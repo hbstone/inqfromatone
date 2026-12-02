@@ -72,13 +72,15 @@ export const SAID_MAX_LENGTH = 400;
 
 /**
  * Whether any of the NPC's dialogue, its own or at a routine post, can go
- * to a higher tier: a topic, unknownTopic or toldReply marked "escalate".
+ * to a higher tier: a topic, unknownTopic, toldReply or givenReply marked
+ * "escalate".
  * @param {object} npc
  * @returns {boolean}
  */
 export function escalates(npc) {
     return (
         Boolean(npc.toldReply?.escalate) ||
+        Boolean(npc.givenReply?.escalate) ||
         [npc, ...(npc.routine ?? [])].some((dialogue) =>
             [...(dialogue.topics ?? []), dialogue.unknownTopic].some((topic) => topic?.escalate),
         )
@@ -349,8 +351,8 @@ export function rememberTold(npc, speaker, message, now = gameMinutes()) {
  *   for the answer told it about (see brainContext.js), so it only comes
  *   up again with someone it would tell all that to.
  * @param {number} [now] - Game minutes.
- * @param {'asked'|'said'} [how] - Whether they asked about `asked` (ask) or
- *   said it to the NPC (sayto).
+ * @param {'asked'|'said'|'given'} [how] - Whether they asked about `asked`
+ *   (ask), said it to the NPC (sayto), or gave it to the NPC (give).
  */
 export function rememberSaid(npc, asker, asked, answer, drewOn = [], now = gameMinutes(), how = 'asked') {
     npc.knowledge.said ??= [];
@@ -358,7 +360,7 @@ export function rememberSaid(npc, asker, asked, answer, drewOn = [], now = gameM
         kind: 'said',
         to: { key: subjectKey(asker), seenAs: nameFor(asker, npc) },
         asked: cap(asked, HEARD_MAX_LENGTH),
-        ...(how === 'said' ? { how } : {}),
+        ...(how !== 'asked' ? { how } : {}),
         ...(answer.emote ? { emote: cap(answer.emote, SAID_MAX_LENGTH) } : {}),
         ...(answer.says ? { says: cap(answer.says, SAID_MAX_LENGTH) } : {}),
         drewOn: [...new Set(drewOn)],

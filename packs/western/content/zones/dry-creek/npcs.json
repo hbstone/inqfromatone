@@ -111,6 +111,11 @@
         "description": "A grizzled prospector with a nose like a ripe plum and dust in every crease of his coat. He's been nursing the same glass since noon, and it's been refilled more times than he'd admit. He hears everything and keeps none of it.",
         "hearsay": true,
         "toldReply": { "emote": "leans in far too close, eyes shining.", "says": "Ooh. You don't say." },
+        "accepts": true,
+        "givenReply": {
+            "emote": "squints at it, then tucks it into his coat with great care.",
+            "says": "Well, I'll be. Generous folk in this town, after all."
+        },
         "topics": [
             {
                 "keywords": ["secret", "secrets", "gossip", "rumor", "rumors", "news"],

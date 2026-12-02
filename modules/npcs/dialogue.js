@@ -35,6 +35,11 @@
 // gets the NPC's "toldReply" (default: a nod), since it was told
 // something rather than asked (see hearTold).
 //
+// An NPC that "accepts" things (see modules/commands/give.js) reacts to
+// being handed one, if it noticed, with its "givenReply" (default: a nod).
+// One marked "escalate" goes to a higher tier, told what it was given (see
+// hearGiven). Nothing in its topics is looked up: nothing was said.
+//
 // A discreet NPC keeps what it knows (sightings, hearsay) to itself unless
 // its "discretion" says otherwise, and says so with its refusal rather than
 // pretending not to know, which is a clue in itself:
@@ -90,6 +95,7 @@ import { normalizeText, wordsOf } from '../text.js';
 
 const DEFAULT_UNKNOWN = { emote: "doesn't seem to know anything about that." };
 const DEFAULT_TOLD = { emote: 'nods.' };
+const DEFAULT_GIVEN = { emote: 'nods.' };
 const DEFAULT_REFUSAL = { emote: 'gives you a long look.', says: "Couldn't say." };
 
 function assertAnswer(answer, where) {
@@ -117,7 +123,7 @@ function assertAnswer(answer, where) {
 export function validateDialogue(npcData, npcId) {
     validateTopics(npcData, `NPC "${npcId}"`);
     validateDiscretion(npcData.discretion, `NPC "${npcId}"'s "discretion"`);
-    for (const field of ['toldReply', 'thinking']) {
+    for (const field of ['toldReply', 'givenReply', 'thinking']) {
         if (npcData[field] !== undefined) {
             assertAnswer(npcData[field], `NPC "${npcId}"'s "${field}"`);
         }
@@ -255,12 +261,15 @@ export function answerFor(npc, asked, { asker, room, time = getGameTime(), hour 
  * when it comes: to the whole room, as long as the NPC and the speaker are
  * both still there to have the conversation. One the higher tier wrote, the
  * NPC remembers saying (see knowledge.js's rememberSaid).
- * @param {object|null} reply - From answerFor or hearTold.
- * @param {{ npc: object, speaker: object, room: object, heard: string, kind?: 'ask'|'say' }} conversation -
- *   heard: what was asked or said, as typed.
+ * @param {object|null} reply - From answerFor, hearTold or hearGiven.
+ * @param {{ npc: object, speaker: object, room: object, heard: string, kind?: 'ask'|'say'|'given',
+ *   audience?: (viewer: object) => boolean }} conversation -
+ *   heard: what was asked or said, as typed, or what was given. audience:
+ *   who gets the answer, if not everyone there (a give someone kept
+ *   quiet, see give.js).
  * @returns {object|null} The answer to show now, if there is one.
  */
-export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask' }) {
+export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask', audience }) {
     if (!reply?.pending) {
         return reply ?? null;
     }
@@ -270,8 +279,9 @@ export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask
             if (!here(npc) || !here(speaker)) {
                 return;
             }
-            tellRoom(room, (viewer) => answerLines(npc, later, viewer).map(capitalizeFirst).join('\n'));
-            emit('speech', { room, speaker: npc, kind: 'answer', answer: later, to: speaker }); // see conversation.js
+            const left = audience ? room.characters.filter((c) => c !== speaker && !audience(c)) : [];
+            tellRoom(room, (viewer) => answerLines(npc, later, viewer).map(capitalizeFirst).join('\n'), left);
+            emit('speech', { room, speaker: npc, kind: 'answer', answer: later, to: speaker, audience }); // see conversation.js
             if (later.higherTier) {
                 rememberSaid(
                     npc,
@@ -280,7 +290,7 @@ export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask
                     later,
                     later.higherTier.drewOn,
                     undefined,
-                    kind === 'say' ? 'said' : 'asked',
+                    { say: 'said', given: 'given' }[kind] ?? 'asked',
                 );
             }
         }),
@@ -321,6 +331,29 @@ export function hearTold(npc, speaker, message, { room, time = getGameTime(), ho
         rememberTold(npc, speaker, message, now);
     }
     return reply;
+}
+
+/**
+ * Someone hands an NPC something (`give`), and it noticed. Its givenReply
+ * (default: a nod), or a higher tier's answer to it if that's marked
+ * "escalate". Not at a post with its own dialogue, though: there it's busy
+ * being where it is (the snoring groundskeeper), so that post's
+ * unknownTopic answers, as for anything said to it, or with none, it just
+ * accepts the thing.
+ * @param {import("../Npc.js").Npc} npc
+ * @param {object} giver
+ * @param {string} gift - What was given, as the NPC sees it ("a brass key").
+ * @param {{ room?: object, time?: object, hour?: number }} [context] - room for
+ *   a higher tier; the rest for tests.
+ * @returns {object|null} An answer, or { pending } for a higher tier's (see
+ *   answerNowOrLater).
+ */
+export function hearGiven(npc, giver, gift, { room, time = getGameTime(), hour = time.hour } = {}) {
+    const dialogue = currentDialogue(npc, hour);
+    if (dialogue !== npc) {
+        return dialogue.unknownTopic ?? { emote: `accepts ${gift}.` };
+    }
+    return route(npc, gift, npc.givenReply ?? DEFAULT_GIVEN, { npc, asker: giver, room, time, kind: 'given' });
 }
 
 /**

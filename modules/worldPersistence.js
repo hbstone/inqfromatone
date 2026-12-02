@@ -20,11 +20,15 @@
 // can still split one checkpoint - accepted at this scale; each individual
 // file write is atomic, see modules/atomicWrite.js.)
 //
-// NPCs, once they exist and can get/drop/craft on their own, belong in
-// saveWorld too, for the same reason characters do.
+// What NPCs carry is in saveWorld too, for the same reason characters are:
+// a player hands an NPC something, and both saves agree. It's saved just
+// before characters, so a server stopped between the two leaves the item
+// in both saves rather than neither (see modules/npcs/belongings.js). A
+// failed NPC write is only logged, like a failed character write.
 import { loadRoomState, roomStateExists, saveRoomState } from '../worldData.js';
 import { characterExists, loadCharacterState, saveCharacterState } from '../data.js';
 import { guard } from './guard.js';
+import { saveNpcBelongings } from './npcs/belongings.js';
 import { saveNpcKnowledge } from './npcs/knowledge.js';
 import { every } from './scheduler.js';
 
@@ -112,13 +116,15 @@ export function saveCharacters(world, dir) {
 /**
  * The one world checkpoint - see the top of this file for why rooms and
  * characters always save together. NPC knowledge (what they've seen, see
- * modules/npcs/knowledge.js) saves in the same pass.
+ * modules/npcs/knowledge.js) and belongings (modules/npcs/belongings.js)
+ * save in the same pass.
  * @param {import("./World.js").World} world
  * @param {{ roomsDir?: string, charactersDir?: string, npcsDir?: string }} [dirs] -
  *   Overridable for tests.
  */
 export function saveWorld(world, { roomsDir, charactersDir, npcsDir } = {}) {
     saveDirtyRooms(world, roomsDir);
+    guard('saving NPC belongings', () => saveNpcBelongings(world, npcsDir)); // before characters: see the top of this file
     saveCharacters(world, charactersDir);
     guard('saving NPC knowledge', () => saveNpcKnowledge(world, npcsDir));
 }

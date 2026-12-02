@@ -1,8 +1,10 @@
 // A non-player character (see ARCHITECTURE.md's "NPCs"). An NPC is a
 // Character, so everything that works on someone in a room - look, emote
 // @targets, whisper, movement and its messages - works on NPCs unchanged.
-// What differs is flagged by `isNpc`: they have no socket, aren't saved
-// (they respawn from content each boot), and act through behaviors (see
+// What differs is flagged by `isNpc`: they have no socket, aren't saved as
+// characters (they respawn from content each boot; only what they know and
+// what they carry is kept, see modules/npcs/knowledge.js and
+// modules/npcs/belongings.js), and act through behaviors (see
 // modules/npcs/behaviors.js) rather than typed commands.
 import { Character } from './Character.js';
 import { ARTICLES } from './text.js';
@@ -29,7 +31,13 @@ export class Npc extends Character {
      *   and goes, and {boolean} [template.hearsay] - whether they remember
      *   what's said to them (see modules/npcs/knowledge.js).
      * @param {object} [template.toldReply] - How they react to being told
+     *   something, and {object} [template.givenReply] - to being given
      *   something (see modules/npcs/dialogue.js).
+     * @param {boolean} [template.accepts] - Whether they take what they're
+     *   handed with `give` (see modules/commands/give.js).
+     * @param {object[]} [template.carrying] - Items they start with, already
+     *   made from the template's "carries" by the loader; anything saved
+     *   replaces them (see modules/npcs/belongings.js).
      * @param {object} [template.thinking] - What they do while a higher
      *   brain tier can't answer just yet (see modules/npcs/switchboard.js).
      * @param {object} [template.senses] - Senses switched off, like
@@ -58,6 +66,9 @@ export class Npc extends Character {
             sightings,
             hearsay,
             toldReply,
+            givenReply,
+            accepts,
+            carrying,
             thinking,
             senses,
             components,
@@ -80,6 +91,9 @@ export class Npc extends Character {
         this.sightings = sightings === true;
         this.hearsay = hearsay === true;
         this.toldReply = toldReply ?? null;
+        this.givenReply = givenReply ?? null;
+        this.accepts = accepts === true;
+        this.inventory = carrying ?? [];
         this.thinking = thinking ?? null;
         this.senses = senses ?? {};
         this.discretion = discretion ?? null;
