@@ -39,6 +39,7 @@
         "description": "The last building falls away behind you and the trail runs on west through scrub and sage toward a line of distant mesas. Tumbleweeds collect against a leaning fence post. Town is back to the east.",
         "exits": {
             "east": "main-street"
-        }
+        },
+        "items": ["bone"]
     }
 ]

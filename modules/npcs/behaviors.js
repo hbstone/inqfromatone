@@ -36,17 +36,21 @@ const behaviors = new Map();
  *   world: import("../World.js").World, random: () => number }) => boolean} run -
  *   Does the behavior once; returns whether it did anything (false lets
  *   the NPC's next behavior have a go this pulse).
- * @param {{ override?: boolean }} [options] - override: true replaces an
+ * @param {{ override?: boolean, validate?: (settings: object, where: string) => void,
+ *   collects?: boolean }} [options] - override: true replaces an
  *   already-registered behavior; without it a name clash is an error.
+ *   validate: checks an NPC's settings for it at load, throwing with
+ *   `where` in the message. collects: it can leave the NPC carrying things
+ *   (see modules/npcs/belongings.js).
  */
-export function registerBehavior(name, run, { override = false } = {}) {
+export function registerBehavior(name, run, { override = false, validate = null, collects = false } = {}) {
     if (behaviors.has(name) && !override) {
         throw new Error(`NPC behavior "${name}" is already registered (pass { override: true } to replace it).`);
     }
     if (!behaviors.has(name) && override) {
         throw new Error(`NPC behavior "${name}" can't be overridden: nothing registered it yet.`);
     }
-    behaviors.set(name, run);
+    behaviors.set(name, { run, validate, collects });
 }
 
 /**
@@ -55,6 +59,26 @@ export function registerBehavior(name, run, { override = false } = {}) {
  */
 export function hasBehavior(name) {
     return behaviors.has(name);
+}
+
+/**
+ * Check one behavior's settings as written in content, if the behavior
+ * has a check (unknown behaviors are only warned about, elsewhere).
+ * @param {string} name
+ * @param {object} settings
+ * @param {string} where - For the error ('NPC "z/dog"').
+ */
+export function validateBehavior(name, settings, where) {
+    behaviors.get(name)?.validate?.(settings ?? {}, `${where}'s "${name}"`);
+}
+
+/**
+ * Whether a behavior can leave an NPC carrying things.
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function behaviorCollects(name) {
+    return behaviors.get(name)?.collects === true;
 }
 
 /**
@@ -116,11 +140,11 @@ export function pulseNpc(npc, world, random = Math.random, hour = getGameTime().
         [entries[i], entries[j]] = [entries[j], entries[i]];
     }
     for (const [name, settings] of entries) {
-        const run = behaviors.get(name);
-        if (!run || !(random() < (settings.chance ?? 0))) {
+        const behavior = behaviors.get(name);
+        if (!behavior || !(random() < (settings.chance ?? 0))) {
             continue;
         }
-        if (run({ npc, settings, world, random })) {
+        if (behavior.run({ npc, settings, world, random })) {
             return;
         }
     }
