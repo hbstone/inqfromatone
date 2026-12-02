@@ -9,6 +9,9 @@
         "sightings": true,
         "hearsay": true,
         "toldReply": { "emote": "leans on his rake and hears you out.", "says": "Is that so.", "escalate": true },
+        "accepts": true,
+        "givenReply": { "emote": "turns it over in his weathered hands.", "says": "Huh.", "escalate": true },
+        "actions": ["give", "get", "drop"],
         "topics": [
             {
                 "keywords": ["moss", "flagstones", "stones"],

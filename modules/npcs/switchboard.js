@@ -64,15 +64,19 @@ export function setHigherTier(handler) {
     higherTier = handler;
 }
 
-// Only a says and/or emote line, each non-empty text, comes through.
+// Only a says and/or emote line, each non-empty text, comes through, and
+// an action ({ verb, item }) for the caller to try (see actions.js).
 function asAnswer(value) {
     const isText = (text) => typeof text === 'string' && text.trim() !== '';
     if (!value || typeof value !== 'object' || !(isText(value.says) || isText(value.emote))) {
         return null;
     }
+    const { action } = value;
+    const hasAction = action && typeof action === 'object' && isText(action.verb) && isText(action.item);
     return {
         ...(isText(value.emote) ? { emote: value.emote } : {}),
         ...(isText(value.says) ? { says: value.says } : {}),
+        ...(hasAction ? { action: { verb: action.verb, item: action.item } } : {}),
     };
 }
 

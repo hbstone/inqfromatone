@@ -89,6 +89,7 @@ import { currentRoutineEntry } from './routine.js';
 import { heardAnswer, recallHeard, recallSighting, rememberSaid, rememberTold, sightingAnswer } from './knowledge.js';
 import { canSense } from '../senses.js';
 import { route } from './switchboard.js';
+import { performAction } from './actions.js';
 import { validateWhen, whenHolds } from '../conditions.js';
 import { willShare } from './relationships.js';
 import { normalizeText, wordsOf } from '../text.js';
@@ -260,16 +261,17 @@ export function answerFor(npc, asked, { asker, room, time = getGameTime(), hour 
  * Show an NPC's answer now, or, for one a higher tier is still working on,
  * when it comes: to the whole room, as long as the NPC and the speaker are
  * both still there to have the conversation. One the higher tier wrote, the
- * NPC remembers saying (see knowledge.js's rememberSaid).
+ * NPC remembers saying (see knowledge.js's rememberSaid). If the tier chose
+ * an action, the NPC then does it (see actions.js), and remembers that too.
  * @param {object|null} reply - From answerFor, hearTold or hearGiven.
- * @param {{ npc: object, speaker: object, room: object, heard: string, kind?: 'ask'|'say'|'given',
- *   audience?: (viewer: object) => boolean }} conversation -
- *   heard: what was asked or said, as typed, or what was given. audience:
- *   who gets the answer, if not everyone there (a give someone kept
- *   quiet, see give.js).
+ * @param {{ world?: object, npc: object, speaker: object, room: object, heard: string,
+ *   kind?: 'ask'|'say'|'given', audience?: (viewer: object) => boolean }} conversation -
+ *   world: for an action. heard: what was asked or said, as typed, or what
+ *   was given. audience: who gets the answer, if not everyone there (a give
+ *   someone kept quiet, see give.js).
  * @returns {object|null} The answer to show now, if there is one.
  */
-export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask', audience }) {
+export function answerNowOrLater(reply, { world, npc, speaker, room, heard, kind = 'ask', audience }) {
     if (!reply?.pending) {
         return reply ?? null;
     }
@@ -282,12 +284,14 @@ export function answerNowOrLater(reply, { npc, speaker, room, heard, kind = 'ask
             const left = audience ? room.characters.filter((c) => c !== speaker && !audience(c)) : [];
             tellRoom(room, (viewer) => answerLines(npc, later, viewer).map(capitalizeFirst).join('\n'), left);
             emit('speech', { room, speaker: npc, kind: 'answer', answer: later, to: speaker, audience }); // see conversation.js
+            const did =
+                later.action && world ? performAction(world, npc, later.action, { asker: speaker, room }) : null;
             if (later.higherTier) {
                 rememberSaid(
                     npc,
                     speaker,
                     heard,
-                    later,
+                    did ? { ...later, did } : later,
                     later.higherTier.drewOn,
                     undefined,
                     { say: 'said', given: 'given' }[kind] ?? 'asked',

@@ -346,7 +346,8 @@ export function rememberTold(npc, speaker, message, now = gameMinutes()) {
  * @param {import("../Npc.js").Npc} npc
  * @param {object} asker
  * @param {string} asked - What they asked about, as typed.
- * @param {{ says?: string, emote?: string }} answer
+ * @param {{ says?: string, emote?: string, did?: string }} answer - did:
+ *   what came of an action it took (actions.js's performAction).
  * @param {string[]} [drewOn] - Subject keys of everyone the NPC's context
  *   for the answer told it about (see brainContext.js), so it only comes
  *   up again with someone it would tell all that to.
@@ -363,6 +364,7 @@ export function rememberSaid(npc, asker, asked, answer, drewOn = [], now = gameM
         ...(how !== 'asked' ? { how } : {}),
         ...(answer.emote ? { emote: cap(answer.emote, SAID_MAX_LENGTH) } : {}),
         ...(answer.says ? { says: cap(answer.says, SAID_MAX_LENGTH) } : {}),
+        ...(answer.did ? { did: cap(answer.did, SAID_MAX_LENGTH) } : {}),
         drewOn: [...new Set(drewOn)],
         notability: NOTABILITY.said,
         at: now,

@@ -3,11 +3,12 @@
 // like "Could it be yours?" has something to refer to.
 //
 // Commands emit a "speech" event for anything said or done out loud in a
-// room (say, sayto, ask, emote, an NPC's answer). Each NPC there that can
-// escalate (see knowledge.js's escalates) notes what it could perceive at
-// that moment: speech if it can hear; of an emote, what's done if it can
-// see and what's quoted if it can hear (see emote.js's perceivedEmote), the
-// speaker unknown when it only heard. Recorded as
+// room (say, sayto, ask, emote, an NPC's answer, a give). Each NPC there
+// that can escalate (see knowledge.js's escalates) notes what it could
+// perceive at that moment: speech if it can hear; a give if it saw it; of
+// an emote, what's done if it can see and what's quoted if it can hear
+// (see emote.js's perceivedEmote), the speaker unknown when it only heard.
+// Recorded as
 // it happens, so an NPC only knows what was said while it was there.
 //
 // Only the latest RECENT_MAX lines from the last RECENT_MINUTES game
@@ -28,16 +29,19 @@ import { subjectKey } from './relationships.js';
 export const RECENT_MAX = 12;
 export const RECENT_MINUTES = 30;
 
+// Kinds that are seen rather than heard.
+const SEEN = new Set(['emote', 'give']);
+
 /**
  * Note one thing said or done in a room, for each NPC there that would
  * want it. Exported for tests; the "speech" event calls it.
  * @param {object} speech
  * @param {object} speech.room
  * @param {object} speech.speaker - Who said or did it (an NPC, for its answers).
- * @param {'say'|'ask'|'emote'|'answer'} speech.kind
+ * @param {'say'|'ask'|'emote'|'answer'|'give'} speech.kind
  * @param {string|((viewer: object) => string)} [speech.text] - What was
- *   said, asked about or done; a function when it names people per viewer
- *   (an emote).
+ *   said, asked about, done or given; a function when it names people per
+ *   viewer (an emote).
  * @param {(viewer: object) => { said: boolean, text: string }[]} [speech.parts] -
  *   An emote split into done and said (emote.js's emoteParts), per viewer.
  *   Without it an emote counts as all seen.
@@ -82,9 +86,9 @@ export function noteSpeech(
                 heard = undefined;
                 partly = perceived.parts;
             }
-        } else if (kind === 'emote' && !self && !canSense(npc, 'sight')) {
+        } else if (SEEN.has(kind) && !self && !canSense(npc, 'sight')) {
             continue;
-        } else if (kind !== 'emote' && !self && !canSense(npc, 'hearing')) {
+        } else if (!SEEN.has(kind) && !self && !canSense(npc, 'hearing')) {
             continue;
         }
         const line = {

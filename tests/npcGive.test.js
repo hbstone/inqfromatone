@@ -192,6 +192,38 @@ function setUp(template = CLERK) {
     }
 }
 
+// The give is part of the conversation NPCs follow, so a follow-up can
+// refer to it; only those who saw it note it
+{
+    const { world, office, clerk, alice } = setUp({ ...CLERK, givenReply: { emote: 'nods.', escalate: true } });
+    const blind = new Npc(
+        {
+            id: 'test/town/blind',
+            name: 'a blind man',
+            senses: { sight: false },
+            toldReply: { emote: 'nods.', escalate: true },
+        },
+        office.id,
+    );
+    office.addCharacter(blind);
+    listenToConversations();
+    give(world, ['letter', 'clerk'], alice);
+    const [line] = recentTalk(clerk);
+    assert.equal(line.kind, 'give');
+    assert.equal(line.text, 'a sealed letter');
+    assert.equal(line.toNpc, true);
+    assert.match(
+        renderBrainContext(brainContext(clerk, { asker: alice }), {}),
+        /- The one asking gave you "a sealed letter"/,
+    );
+    assert.deepEqual(
+        recentTalk(blind).map((l) => l.kind),
+        ['answer'],
+        "it couldn't see the give, only hear the reaction",
+    );
+    resetScheduler();
+}
+
 // A malformed givenReply fails at startup
 {
     assert.throws(() => validateDialogue({ givenReply: { says: '' } }, 'test/town/npc'), /"givenReply" needs a "says"/);
@@ -302,6 +334,8 @@ function setUp(template = CLERK) {
     );
     assert.throws(() => load({ accepts: true }), /"test\/town\/clerk" is listed in more than one place/);
     assert.throws(() => load({ carries: ['stamp'] }), /listed in more than one place/);
+    assert.throws(() => load({ actions: ['get'] }), /listed in more than one place/, 'it could pick things up');
+    assert.doesNotThrow(() => load({ actions: ['drop'] }));
     assert.doesNotThrow(() => load({}));
 }
 
