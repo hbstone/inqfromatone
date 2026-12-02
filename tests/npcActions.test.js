@@ -118,7 +118,7 @@ const names = (items) => items.map((i) => i.name);
                             text: JSON.stringify({
                                 emote: '',
                                 says: 'Take it.',
-                                action: { verb: 'give', item: ' pen ' },
+                                action: chosen,
                             }),
                         },
                     ],
@@ -127,7 +127,9 @@ const names = (items) => items.map((i) => i.name);
             },
         },
     };
-    const tier = createClaudeTier({ client });
+    let chosen = { verb: 'give', item: ' pen ' };
+    const logged = [];
+    const tier = createClaudeTier({ client, log: (entry) => logged.push(entry) });
     const { shed, keeper, alice } = setUp();
     const view = brainContext(keeper, { asker: alice, room: shed });
     const answer = await tier({
@@ -153,6 +155,15 @@ const names = (items) => items.map((i) => i.name);
     });
     assert.equal(without.action, undefined, "an NPC without actions can't choose one");
     assert.equal(requests[1].output_config.format.schema.properties.action, undefined);
+
+    // Logged: what it chose, "none" included, only for an NPC that could act
+    chosen = { verb: 'none', item: '' };
+    const carol = makeCharacter('Carol');
+    await tier({ npc: keeper, asked: 'pen', fallback: { says: 'Hm.' }, context: { asker: carol }, view });
+    assert.deepEqual(
+        logged.map((entry) => entry.action),
+        [{ verb: 'give', item: 'pen' }, undefined, 'none'],
+    );
 }
 
 // End to end: asked, the higher tier answers and has it hand something

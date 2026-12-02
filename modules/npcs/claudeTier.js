@@ -240,7 +240,10 @@ export function createClaudeTier({
             done('empty');
             return null;
         }
-        done('answered', { answer });
+        // For an NPC that could act, what it chose, "none" included: a
+        // decision not to act reads differently from no chance to.
+        const action = view.actions ? (answer.action ?? 'none') : undefined;
+        done('answered', { answer, ...(action ? { action } : {}) });
         return answer;
     }
 

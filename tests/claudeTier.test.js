@@ -97,6 +97,7 @@ function setUp(reply, options = {}) {
     assert.equal(logged[0].outcome, 'answered');
     assert.equal(logged[0].npc, 'test/grounds/keeper');
     assert.equal(logged[0].asker, 'pc:alice');
+    assert.equal(logged[0].action, undefined, 'it had no actions to choose from');
     assert.deepEqual(logged[0].usage, { input: 900, output: 40 });
 }
 
