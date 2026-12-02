@@ -292,8 +292,11 @@ Items can now hold other items - a pouch, a backpack, a chest, all just
 regular `content/items.json` entries, no special-cased item types. Two
 axes, both needed:
 
-- **`size`** (`"small"`/`"medium"`/`"large"`, ordered) gates _what_ fits -
-  a container declares the largest item size it accepts.
+- **`size`** (`"tiny"`/`"small"`/`"medium"`/`"large"`, ordered) gates
+  _what_ fits - a container declares the largest item size it accepts.
+  `tiny` is for what slips into anything (a ring, a coin, a pipe), so a
+  coin purse can take `tiny` and nothing bigger. An unknown size, on an
+  item or a container's `maxItemSize`, fails at startup.
 - **`weight`** (a plain number) gates _how much_ fits in aggregate - a
   container declares a total weight budget its contents can't exceed.
 

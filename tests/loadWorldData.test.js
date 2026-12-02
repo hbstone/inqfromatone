@@ -339,4 +339,20 @@ withTempRoot((root) => {
     );
 }
 
+// Item sizes must be known ones, an item's own and a container's largest
+{
+    const rooms = { town: [{ key: 'street', name: 'Street', isStartingRoom: true }] };
+    const load = (item) =>
+        withFixtureDir(rooms, [{ name: 'a thing', description: 'A thing.', ...item }], (dir) =>
+            loadWorldData(new World(), dir),
+        );
+    assert.doesNotThrow(() => load({ key: 'ring', size: 'tiny' }));
+    assert.doesNotThrow(() => load({ key: 'purse', container: { maxItemSize: 'tiny', capacityWeight: 1 } }));
+    assert.throws(() => load({ key: 'ring', size: 'wee' }), /Item "test\/ring": size "wee" isn't one of tiny, small/);
+    assert.throws(
+        () => load({ key: 'purse', container: { maxItemSize: 'Small', capacityWeight: 1 } }),
+        /Item "test\/purse": container maxItemSize "Small"/,
+    );
+}
+
 console.log('All tests passed');

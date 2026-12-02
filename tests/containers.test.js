@@ -158,6 +158,20 @@ function makeItem(size, weight) {
     assert.match(result.reason, /too big/);
 }
 
+// tiny fits anywhere small does; a coin purse takes tiny and nothing more
+{
+    const pouch = makePouch();
+    assert.equal(canContain(pouch, makeItem('tiny', 0.1)).ok, true);
+    const purse = new Item('a coin purse', 'A purse.', ['purse'], {
+        size: 'tiny',
+        weight: 0.1,
+        container: { maxItemSize: 'tiny', capacityWeight: 1 },
+    });
+    assert.equal(canContain(purse, makeItem('tiny', 0.1)).ok, true);
+    assert.match(canContain(purse, makeItem('small', 0.1)).reason, /too big/);
+    assert.equal(canContain(pouch, purse).ok, true, 'the purse fits in the pouch');
+}
+
 // canContain is just canContainAll for a single item - same result
 // either way
 {

@@ -4,10 +4,12 @@
 // called, or how big "small" really is. An item is a container exactly
 // when its `container` field ({ maxItemSize, capacityWeight }) is set;
 // its contents live in the ordinary `inventory` array every Item has.
-const SIZE_ORDER = ['small', 'medium', 'large'];
+// Smallest first. "tiny" is for what slips into anything (a ring, a
+// coin, a pipe): a coin purse can take tiny and nothing else.
+export const ITEM_SIZES = Object.freeze(['tiny', 'small', 'medium', 'large']);
 
 function sizeRank(size) {
-    const rank = SIZE_ORDER.indexOf(size);
+    const rank = ITEM_SIZES.indexOf(size);
     if (rank === -1) {
         throw new Error(`Unknown item size "${size}".`);
     }

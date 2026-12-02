@@ -4,7 +4,7 @@ export class Item {
      * @param {string} description
      * @param {string[]} keywords
      * @param {object} [options]
-     * @param {"small"|"medium"|"large"} [options.size] - Defaults to "small".
+     * @param {"tiny"|"small"|"medium"|"large"} [options.size] - Defaults to "small".
      * @param {number} [options.weight] - Defaults to 1. Per-unit when
      *   `stackable` - see modules/stacking.js and modules/containers.js.
      * @param {{maxItemSize: string, capacityWeight: number}|null} [options.container] -

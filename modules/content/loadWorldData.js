@@ -27,6 +27,7 @@
 import fs from 'fs';
 import path from 'path';
 import { Item } from '../Item.js';
+import { ITEM_SIZES } from '../containers.js';
 import { Npc } from '../Npc.js';
 import { validateActions } from '../npcs/actions.js';
 import { behaviorCollects, hasBehavior, validateBehavior } from '../npcs/behaviors.js';
@@ -94,6 +95,19 @@ function namespaceItems(entries, pack) {
         assertValidKey(entry.key, 'item');
         return { ...entry, key: `${pack}/${entry.key}` };
     });
+}
+
+// An item's size and, for a container, the largest size it takes, must be
+// ones containers.js knows: otherwise the mistake only shows when someone
+// tries to put it somewhere.
+function validateItemSizes(itemData) {
+    const check = (size, field) => {
+        if (size !== undefined && !ITEM_SIZES.includes(size)) {
+            throw new Error(`Item "${itemData.key}": ${field} "${size}" isn't one of ${ITEM_SIZES.join(', ')}.`);
+        }
+    };
+    check(itemData.size, 'size');
+    check(itemData.container?.maxItemSize, 'container maxItemSize');
 }
 
 // A new Item from its items.json definition.
@@ -178,6 +192,9 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
             'item',
         ).map((item) => [item.key, item]),
     );
+    for (const item of items.values()) {
+        validateItemSizes(item);
+    }
 
     // Every pack's zones: in pack order, then by key within a pack.
     const zoneDirs = []; // { pack, zoneKey, dir }
