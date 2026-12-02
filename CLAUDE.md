@@ -49,7 +49,9 @@ a message, saving a file), check this list and grep for the obvious name.
   that addresses one (`ask`, `sayto`, `give`): `answerFor`, `hearTold`,
   `hearGiven` pick it; `answerNowOrLater` shows it now or when a higher
   tier answers (`audience` for who gets it, if not everyone);
-  `answerLines` renders it.
+  `answerLines(npc, answer, viewer, asker)` renders it (pass the asker:
+  they alone get the out-of-character "try again" note when the NPC
+  can't answer yet).
 - `notice.js`'s `tellNoticed(notices, render, { then })` puts a reaction
   after the suspicious note, in the same message.
 

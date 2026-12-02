@@ -44,7 +44,7 @@ export const sayto = (world, args, character) => {
         : null;
     // One block per viewer: the line, then the NPC's reaction, if any.
     const block = (line, viewer) =>
-        [line, ...(reaction ? answerLines(target, reaction, viewer) : [])].map(capitalizeFirst).join('\n');
+        [line, ...(reaction ? answerLines(target, reaction, viewer, character) : [])].map(capitalizeFirst).join('\n');
 
     tellRoom(
         room,

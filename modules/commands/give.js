@@ -70,7 +70,7 @@ export const give = (world, args, character) => {
               })
             : null;
     const reactionTo = (viewer) =>
-        reaction ? answerLines(recipient, reaction, viewer).map(capitalizeFirst).join('\n') : '';
+        reaction ? answerLines(recipient, reaction, viewer, character).map(capitalizeFirst).join('\n') : '';
 
     // Those who noticed get the give and then the reaction, in one message.
     tellNoticed(

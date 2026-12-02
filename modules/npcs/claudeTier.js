@@ -16,7 +16,7 @@
 // Whenever it doesn't answer, the NPC's scripted line does: over the hourly
 // budget, a refusal, a reply that's cut off or unreadable, an API error.
 // The same player asking again within ASKER_COOLDOWN_MS is different: the
-// NPC would answer, just not yet, so it shows it's thinking (NOT_YET, see
+// NPC would answer, just not yet, so it shows it's thinking (notYet, see
 // switchboard.js) rather than giving its scripted line mid-conversation. A rejected key turns
 // the tier off until the server restarts, with one warning in the console,
 // rather than failing on every question.
@@ -41,7 +41,7 @@ import { aiLogFile } from './aiUsage.js';
 import { endSentence } from '../text.js';
 import { renderBrainContext } from './brainContext.js';
 import { subjectKey } from './relationships.js';
-import { ESCALATION_TIMEOUT_MS, NOT_YET, setHigherTier } from './switchboard.js';
+import { ESCALATION_TIMEOUT_MS, notYet, setHigherTier } from './switchboard.js';
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
 export const DEFAULT_CALLS_PER_HOUR = 120;
@@ -187,7 +187,7 @@ export function createClaudeTier({
         }
         if (asker && started - (lastAsked.get(asker) ?? -Infinity) < ASKER_COOLDOWN_MS) {
             entry('asker cooling down');
-            return NOT_YET; // the NPC looks thoughtful rather than forgetting
+            return notYet(lastAsked.get(asker) + ASKER_COOLDOWN_MS - started); // the NPC looks thoughtful rather than forgetting
         }
         calls.push(started);
         if (asker) {

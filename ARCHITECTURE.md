@@ -1373,20 +1373,29 @@ line, and its own lines are the fallback.
   NPC are both still in the room (otherwise it's dropped). The promise
   never rejects: a throw, a rejection, a reply that isn't a says/emote
   answer, or no reply within `ESCALATION_TIMEOUT_MS` (10s) all give the
-  fallback. Only `says` and `emote` come through from the higher tier,
-  marked `higherTier: { drewOn }` so `ask` can have the NPC remember
-  saying it (see "Knowledge: what it said"); the fallback isn't marked.
+  fallback. Only `says`, `emote` and an `action` (see "NPC actions") come
+  through from the higher tier, marked `higherTier: { drewOn }` so `ask`
+  can have the NPC remember saying it (see "Knowledge: what it said"); the
+  fallback isn't marked.
 - **One question at a time per NPC.** Asked again while it's still
   thinking, it says so straight away, which also keeps a player spamming
   `ask` from stacking up calls.
-- **"Not yet" isn't "don't know".** A tier can return `NOT_YET`: it would
-  answer, just not this moment (the Claude tier's per-player wait). Then,
-  and while the NPC is busy with another question, it shows its content's
-  `thinking` (an emote and/or line, checked like `toldReply`), else
-  `DEFAULT_THINKING` ("pauses, thinking it over.", no voice of its own).
-  Its scripted line mid-conversation read like forgetting; this tells the
-  player to give it a moment and ask again. It isn't remembered as
-  something said.
+- **"Not yet" isn't "don't know".** A tier can return `NOT_YET`, or
+  `notYet(ms)` when it knows how long: it would answer, just not this
+  moment (the Claude tier's per-player wait). Then, and while the NPC is
+  busy with another question, it shows its content's `thinking` (an emote
+  and/or line, checked like `toldReply`), else `DEFAULT_THINKING` ("pauses,
+  thinking it over.", no voice of its own). Its scripted line
+  mid-conversation read like forgetting. It isn't remembered as something
+  said.
+- **The asker is told to ask again,** since the pause alone reads as if
+  the answer will come by itself. The pause is marked `retry: { inMs }`,
+  and `answerLines` adds, for the asker only, a dark cyan out-of-character
+  note: "(OOC: they can't answer that just yet. Try again in 12
+  seconds.)". The seconds are exact for the per-player wait; busy with
+  someone else's question, nobody knows, so "in a few seconds". A queue
+  per NPC (ROADMAP's "not yet scheduled") would make the busy case
+  unnecessary.
 - **The roadmap's other triggers** are conditions on the same topic: who's
   asking (a pack's `askerTagged`, say) or quest state go in its `when`.
 - **What's routed:** scripted topics. Sightings and hearsay answer from
