@@ -600,8 +600,8 @@ SIGTERM, and a best-effort save on a fatal error.
   so a crash mid-write can't leave truncated JSON. The checkpoint as a
   whole isn't transactional across files - a kill partway through the pass
   can still split it. Accepted at this scale.
-- NPCs, once they can get/drop/craft on their own, belong in `saveWorld`
-  for the same reason characters do.
+- What NPCs carry is in `saveWorld` for the same reason characters are
+  (see "NPC belongings").
 
 ## Login and passwords
 
@@ -814,8 +814,8 @@ player now check `isNpc`:
   "Marla" doesn't take over the NPC Marla.
 - **`kill`:** refused ("You can't attack Marla."). Core NPCs are
   non-combat. A theme that wants hostile NPCs needs a flag for it later.
-- **`give`:** refused ("Marla doesn't take it."), since NPCs aren't saved
-  and the item would vanish at the next restart.
+- **`give`:** refused ("Marla doesn't take it.") unless the NPC's content
+  says it `accepts` things; see "NPC belongings" below.
 
 **Content.** Each zone has an optional `npcs.json` of templates (`key`,
 `name`, optional `keywords` and `description`, `behaviors`). A room's
@@ -825,10 +825,9 @@ mid-sentence ("an old groundskeeper"); `writeToSocket` already capitalizes
 the first letter of every line. Keywords default to the name's words
 minus articles.
 
-**Not saved: NPCs respawn in their home rooms every boot.** Saving them
-is the next step once they carry items or state worth keeping, and they
-then belong in `saveWorld` alongside characters (see "World
-checkpoints").
+**Not saved: NPCs respawn in their home rooms every boot.** Only what
+they know (see "Knowledge" below) and what they carry (see "NPC
+belongings") is kept.
 
 **Behaviors are a registry** (`modules/npcs/behaviors.js`,
 `registerBehavior(name, run)`), like commands. Core registers two
@@ -852,8 +851,56 @@ are warned about at load and ignored.
 **Display.** NPCs show in `look` and on entering a room the same way
 players do: a line each, with their presence (see "Presence" below).
 
-Not built yet: NPCs carrying or exchanging items. Tier 1 routines and
-Tier 2 dialogue are below.
+Tier 1 routines and Tier 2 dialogue are below.
+
+### NPC belongings
+
+**Only the owner decides an item leaves their inventory.** Nobody,
+player or NPC, takes something from someone else (that would be a
+`steal`, which doesn't exist). So an NPC gets things two ways: someone
+hands them over with `give`, or it picks them up from the room (not built
+yet: a higher tier's `get`, or a behavior limited to certain items, like
+a sweeper's or a scavenger's).
+
+- **`"accepts": true`** in content lets players `give` an NPC things.
+  Without it, it refuses, as before.
+- **`"carries": ["key", "pack/key"]`** is what it starts with, written
+  like a room's `items` (stackables stack).
+- **It reacts** if it noticed the give (`dialogue.js`'s `hearGiven`): its
+  `givenReply` (an answer like `toldReply`, default a nod), shown with the
+  give in one block. One marked `"escalate": true` goes to a higher tier,
+  told what it was just given (and, like any escalation, what it's
+  carrying); what that tier says is remembered as said "when they gave
+  you" something (see "Knowledge: what it said"). Slipped in unnoticed
+  (sneaking, or while it can't see), it just has it. At a routine post
+  with its own dialogue, that post's `unknownTopic` answers, as for
+  anything said to it, or with none, a plain "accepts a sealed letter."
+  Topics aren't looked up: nothing was said.
+- **The reaction goes with the give.** Whoever missed a quiet give
+  misses the reaction too, scripted or a higher tier's a moment later (a
+  thank-you would give it away), and so do NPCs following the
+  conversation. Someone who missed it only because they can't see still
+  hears it. For anyone who caught the giver sneaking, the "trying to avoid
+  notice" note stays on the give, before the reaction.
+- **Saved** (`modules/npcs/belongings.js`), once what it carries has
+  changed from what it was loaded with, as
+  `saves/<game>/npcs/<id>.items.json` beside its knowledge. From then on
+  the save replaces `carries`, even if the content changes; deleting the
+  file goes back to `carries`. It's saved in the world checkpoint just
+  before characters, so a server stopped in between leaves a handed-over
+  item in both saves rather than neither. Nothing has to mark belongings
+  as changed: each checkpoint compares them with what was last loaded or
+  saved. A file that's there but unreadable is never saved over (like a
+  player's): a warning at startup, the NPC starts with `carries`, and
+  nothing it gets is kept until someone fixes or removes the file.
+- **One of each.** Saves are per NPC id, so the loader refuses to spawn
+  an NPC that accepts or carries items in more than one place. For now,
+  each place gets a near-identical NPC of its own ("a robust guard", "a
+  hale guard"). Several janitors or cats will need saves per spawn
+  instead, something like an id for each listing.
+
+Next: a higher tier acting through allowed verbs (`give`, `get` from the
+room, `drop`), each NPC's list set in content.
 
 ## NPC routines (Tier 1)
 
@@ -1323,7 +1370,7 @@ line, and its own lines are the fallback.
 
 What a higher tier is told (`modules/npcs/brainContext.js`). `brainContext`
 gives it as data and `renderBrainContext` as text: the NPC itself (name,
-`persona`, description, what it's doing), the room and time of day, who's
+`persona`, description, what it's doing and carrying), the room and time of day, who's
 asking (how the NPC sees them, days it's seen them, how it feels about them
 and the latest reasons why), who else is here if it can see, and its
 sightings, hearsay and its own earlier answers from the last day. The

@@ -31,6 +31,7 @@ import { nameFor } from '../naming.js';
 import { presenceOf } from '../presence.js';
 import { canSense } from '../senses.js';
 import { UNHEARD } from '../commands/emote.js';
+import { formatItemList } from '../itemSearch.js';
 import { howLongAgo, MEMORY_MINUTES } from './knowledge.js';
 import { recentTalk } from './conversation.js';
 import { acquaintanceOf, subjectKey, willShare } from './relationships.js';
@@ -208,6 +209,7 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
             persona: npc.persona ?? null,
             description: npc.description || null,
             doing: presenceOf(npc, time.hour),
+            carrying: npc.inventory?.length ? formatItemList(npc.inventory) : null,
         },
         place: room ? { name: room.name, description: room.description || null } : null,
         time: { hour: time.hour, phase: time.phase ?? null },
@@ -300,8 +302,9 @@ function talkLine(line) {
  * quoted (see playerText). Ends with the question, the topic's notes and the
  * scripted answer, when given.
  * @param {ReturnType<typeof brainContext>} view
- * @param {{ asked?: string, fallback?: { says?: string, emote?: string, notes?: string }, kind?: "ask"|"say" }} [question] -
- *   kind: whether it was asked about (ask) or said to the NPC (sayto).
+ * @param {{ asked?: string, fallback?: { says?: string, emote?: string, notes?: string }, kind?: "ask"|"say"|"given" }} [question] -
+ *   kind: whether it was asked about (ask), said to the NPC (sayto), or
+ *   handed to it (give, with `asked` naming what).
  * @returns {string}
  */
 export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {}) {
@@ -314,6 +317,9 @@ export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {})
     }
     if (view.self.doing) {
         lines.push(`Right now: ${view.self.name} ${view.self.doing}`);
+    }
+    if (view.self.carrying) {
+        lines.push(`You are carrying: ${view.self.carrying}.`);
     }
     if (view.place) {
         lines.push(`Where you are: ${view.place.name}.${view.place.description ? ` ${view.place.description}` : ''}`);
@@ -357,7 +363,8 @@ export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {})
             ...view.said.map((s) => {
                 const to = s.toAsker ? 'the one asking' : quoted(s.to);
                 const said = [s.emote && `(${quoted(s.emote)})`, s.says && quoted(s.says)].filter(Boolean);
-                return `- To ${to}, ${s.when}, ${s.how === 'said' ? 'when they said' : 'asked about'} ${quoted(s.asked)}: ${said.join(' ')}`;
+                const how = { said: 'when they said', given: 'when they gave you' }[s.how] ?? 'asked about';
+                return `- To ${to}, ${s.when}, ${how} ${quoted(s.asked)}: ${said.join(' ')}`;
             }),
         );
     }
@@ -373,7 +380,8 @@ export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {})
     }
 
     if (asked !== undefined) {
-        lines.push('', kind === 'say' ? `They say to you: ${quoted(asked)}` : `They ask you about: ${quoted(asked)}`);
+        const lead = { say: 'They say to you', given: 'They have just given you, and you now hold' }[kind];
+        lines.push('', `${lead ?? 'They ask you about'}: ${quoted(asked)}`);
     }
     if (fallback?.notes) {
         lines.push(

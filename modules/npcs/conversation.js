@@ -44,14 +44,23 @@ export const RECENT_MINUTES = 30;
  * @param {object} [speech.to] - Who it was said to, if anyone (for an
  *   answer, who asked).
  * @param {{ says?: string, emote?: string }} [speech.answer] - An NPC's answer.
+ * @param {(npc: object) => boolean} [speech.audience] - Who it reached, if
+ *   not everyone there (an NPC thanking someone for a give the room
+ *   missed, see give.js).
  * @param {number} [now] - Game minutes.
  */
-export function noteSpeech({ room, speaker, kind, text, parts, to = null, answer = null }, now = gameMinutes()) {
+export function noteSpeech(
+    { room, speaker, kind, text, parts, to = null, answer = null, audience = null },
+    now = gameMinutes(),
+) {
     for (const npc of room.characters) {
         if (!npc.isNpc || !escalates(npc)) {
             continue;
         }
         const self = npc === speaker;
+        if (!self && audience && !audience(npc)) {
+            continue;
+        }
         let heard = typeof text === 'function' ? text(npc) : text;
         let unseen = false;
         let partly = null;

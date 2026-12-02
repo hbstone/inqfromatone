@@ -4,6 +4,7 @@ import './modules/commands/index.js'; // registers the built-in verbs, see index
 import './modules/checks/index.js'; // registers the default check resolver, see index.js
 import './modules/npcs/index.js'; // registers the built-in NPC behaviors (before content loads, so it can check behavior names)
 import { startNpcBehaviors } from './modules/npcs/behaviors.js';
+import { loadNpcBelongings } from './modules/npcs/belongings.js';
 import { loadNpcKnowledge, watchForSightings } from './modules/npcs/knowledge.js';
 import { listenToConversations } from './modules/npcs/conversation.js';
 import { loadWorldData } from './modules/content/loadWorldData.js';
@@ -33,6 +34,7 @@ const world = new World(); // Initialize the world
 await setUpPackCode(game, world); // each pack's index.js registers its verbs/behaviors/listeners, before content refers to them
 const { startingRoomKey } = loadWorldData(world, contentDirs, { startingRoom: game.startingRoom }); // Load zone/room/item/NPC content
 loadRoomStates(world); // Overlay any saved room state (dropped/placed items) onto the content defaults
+loadNpcBelongings(world); // what NPCs carry, once it's changed from their content's (see modules/npcs/belongings.js)
 loadNpcKnowledge(world); // what NPCs remember seeing (see modules/npcs/knowledge.js)
 watchForSightings(); // and keep noticing who comes and goes
 listenToConversations(); // what's just been said around NPCs that can escalate (see modules/npcs/conversation.js)

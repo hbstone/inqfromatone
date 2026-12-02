@@ -1,7 +1,21 @@
-import { tellRoomNoticing } from '../notice.js';
+// `give <item> [to] <someone>`. Only the giver decides an item changes
+// hands: nobody, player or NPC, can take something from someone else
+// (that would be a `steal`, which doesn't exist).
+//
+// An NPC takes things only if its content says it "accepts" them, since
+// what it's given is kept (see modules/npcs/belongings.js). One that
+// noticed reacts (see modules/npcs/dialogue.js's hearGiven): its
+// givenReply, or a higher tier's answer a moment later. Slipped into its
+// pocket unnoticed, or while it's asleep, it just has it.
+import { capitalizeFirst } from '../color.js';
+import { emit } from '../events.js';
+import { noticesIn, tellNoticed } from '../notice.js';
+import { canSense } from '../senses.js';
+import { sendTo } from '../utils.js';
 import { findCharacter, nameFor } from '../naming.js';
 import { resolveItemToken, formatItemList, previewMatch } from '../itemSearch.js';
 import { moveMatches } from '../stacking.js';
+import { answerLines, answerNowOrLater, hearGiven } from '../npcs/dialogue.js';
 
 export const give = (world, args, character) => {
     const itemToken = args[0];
@@ -27,9 +41,7 @@ export const give = (world, args, character) => {
         return "You can't find them.";
     }
 
-    // NPCs aren't saved, so anything handed to one would vanish at the
-    // next restart (see ARCHITECTURE.md's "NPCs")
-    if (recipient.isNpc) {
+    if (recipient.isNpc && !recipient.accepts) {
         return `${nameFor(recipient, character)} doesn't take it.`;
     }
 
@@ -39,11 +51,44 @@ export const give = (world, args, character) => {
     // The recipient and the room, each if they notice (see
     // modules/notice.js): someone sneaking can slip a thing into a pocket
     // unnoticed.
-    tellRoomNoticing(room, character, 'give', (viewer) =>
-        viewer === recipient
-            ? `${nameFor(character, recipient)} gives you ${message}.`
-            : `${nameFor(character, viewer)} gives ${message} to ${nameFor(recipient, viewer)}.`,
-    );
+    const notices = noticesIn(room, character, 'give');
+    // The NPC's reaction belongs to the give: whoever missed a quiet one
+    // misses the thanks too, now or from a higher tier later. Anyone who
+    // missed it only for not seeing still hears it.
+    const audience = (viewer) =>
+        notices.get(viewer) !== 'unnoticed' || (!canSense(viewer, 'sight') && canSense(viewer, 'hearing'));
+    const reaction =
+        recipient.isNpc && notices.get(recipient) !== 'unnoticed'
+            ? answerNowOrLater(hearGiven(recipient, character, message, { room }), {
+                  npc: recipient,
+                  speaker: character,
+                  room,
+                  heard: message,
+                  kind: 'given',
+                  audience,
+              })
+            : null;
+    const reactionTo = (viewer) =>
+        reaction ? answerLines(recipient, reaction, viewer).map(capitalizeFirst).join('\n') : '';
 
-    return `You give ${message} to ${nameFor(recipient, character)}.`;
+    // Those who noticed get the give and then the reaction, in one message.
+    tellNoticed(
+        notices,
+        (viewer) =>
+            viewer === recipient
+                ? `${nameFor(character, recipient)} gives you ${message}.`
+                : `${nameFor(character, viewer)} gives ${message} to ${nameFor(recipient, viewer)}.`,
+        { then: reactionTo },
+    );
+    if (reaction) {
+        for (const [viewer, outcome] of notices) {
+            if (outcome === 'unnoticed' && viewer !== recipient && audience(viewer)) {
+                sendTo(viewer, reactionTo(viewer));
+            }
+        }
+        emit('speech', { room, speaker: recipient, kind: 'answer', answer: reaction, to: character, audience }); // see conversation.js
+    }
+    return [capitalizeFirst(`You give ${message} to ${nameFor(recipient, character)}.`), reactionTo(character)]
+        .filter(Boolean)
+        .join('\n');
 };
