@@ -176,6 +176,16 @@
         "behaviors": {
             "wander": { "chance": 0.1 },
             "scavenge": { "chance": 0.3, "keywords": ["bone"] },
+            "act:gnaw": {
+                "chance": 0.2,
+                "when": { "carrying": "bone" },
+                "does": ["emote gnaws excitedly on #bone."]
+            },
+            "act:release": {
+                "chance": 0.15,
+                "when": { "carrying": "bone" },
+                "does": ["emote gnaws briefly on #bone before releasing it.", "drop bone"]
+            },
             "ambient": {
                 "chance": 0.1,
                 "emotes": [

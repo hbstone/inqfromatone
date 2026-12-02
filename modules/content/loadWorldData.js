@@ -148,7 +148,7 @@ function canHoldItems(template) {
         template.accepts === true ||
         template.carries.length > 0 ||
         Boolean(template.actions?.includes('get')) ||
-        behaviors.some((set) => Object.keys(set ?? {}).some(behaviorCollects))
+        behaviors.some((set) => Object.entries(set ?? {}).some(([name, settings]) => behaviorCollects(name, settings)))
     );
 }
 

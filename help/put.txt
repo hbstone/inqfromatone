@@ -3,6 +3,7 @@ commands: put
 see also: get, look
 
 put <item> [in] <container>
-Put something into a container, either one you carry or one in the room.
+Put something into a container: one you're wearing (a belt pouch), one
+you carry, or one in the room (looked for in that order).
 A container only holds things up to a certain size, and up to a certain
 weight. Look at a container to see what's in it.

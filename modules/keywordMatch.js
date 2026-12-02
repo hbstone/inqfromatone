@@ -19,3 +19,17 @@ export function keywordMatches(keywords, rawToken) {
     const token = rawToken.toLowerCase();
     return keywords.some((keyword) => keyword.includes(token));
 }
+
+/**
+ * Whether an item has any of `wanted` as a whole keyword (case aside):
+ * the strict match content uses to say which things it means (a
+ * scavenger's "bone", a "carrying" condition), where fuzzy matching would
+ * find "rat" in the rations.
+ * @param {{ keywords?: string[] }} item
+ * @param {string|string[]} wanted
+ * @returns {boolean}
+ */
+export function hasKeyword(item, wanted) {
+    const words = [wanted].flat().map((w) => w.toLowerCase());
+    return (item.keywords ?? []).some((keyword) => words.includes(keyword));
+}

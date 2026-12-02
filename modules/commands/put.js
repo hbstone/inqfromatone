@@ -8,11 +8,12 @@ import { tellRoomNoticing } from '../notice.js';
 // a container's contents move with it as part of the same Item object
 // (see ARCHITECTURE.md's Containers section). "in" is optional/cosmetic,
 // stripped the same way give.js strips "to" - the container keyword is
-// just everything after the item keyword. Both the item and the
-// container are found by keyword in the character's own inventory first,
-// then the room floor - same order look.js already searches in. Doesn't
-// reach into a container that's itself stowed inside another container;
-// take it out first.
+// just everything after the item keyword. The item is found by keyword in
+// the character's own inventory first, then the room floor - same order
+// look.js already searches in. The container is looked for among what
+// they're wearing first (a belt pouch), then the same two. Doesn't reach
+// into a container that's itself stowed inside another container; take it
+// out first.
 export const put = (world, args, character) => {
     const itemToken = args[0];
     const containerToken = args.slice(1).join(' ').replace(/^in /i, '');
@@ -32,7 +33,11 @@ export const put = (world, args, character) => {
         return "You don't have that and don't see it here.";
     }
 
-    const containerResult = resolveItemToken(containerToken, sources);
+    const containerResult = resolveItemToken(containerToken, [
+        Object.values(character.equipment),
+        character.inventory,
+        room.inventory,
+    ]);
     if (containerResult.error) {
         return containerResult.error;
     }
