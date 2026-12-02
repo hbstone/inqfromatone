@@ -64,7 +64,9 @@ a message, saving a file), check this list and grep for the obvious name.
 **Items**
 
 - `modules/itemSearch.js`: `resolveItemToken` (`2.key`, `3*arrow`),
-  `itemDisplayName`, `formatItemList`.
+  `itemDisplayName`, `formatItemList`; `itemTokenFor(items, item)`, the
+  token that finds exactly that item, for typing on someone's behalf (an
+  NPC's action or behavior).
 - `modules/stacking.js`: `addItem`, `takeMatch`, `moveMatches`.
 - `modules/containers.js`: `canContain`, `canContainAll`,
   `getEffectiveWeight`. `modules/equipment.js`: `canEquip`, `isEquippable`.
@@ -106,7 +108,9 @@ what)`, which names the file in errors.
 - `modules/events.js`: `on`, `emit`. Anything said or done out loud
   emits `speech` (`{ room, speaker, kind, text, parts, to }`) so NPCs can follow
   the conversation (`modules/npcs/conversation.js`).
-- Registries: `registerCommand`, `registerBehavior` (NPCs),
+- Registries: `registerCommand`, `registerBehavior` (NPCs; options
+  `validate` for its settings at load, `collects` if it can leave the NPC
+  carrying things),
   `registerCheckResolver`, `registerQuitBlocker` (`modules/commands/quit.js`),
   `registerCondition` (`modules/conditions.js`, with `whenHolds` and
   `validateWhen` for anything content can make conditional).

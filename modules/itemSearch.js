@@ -149,6 +149,25 @@ export function previewMatch(match) {
 }
 
 /**
+ * A token that finds exactly this item among `items` with
+ * resolveItemToken: its first keyword, with an ordinal when an earlier
+ * item matches that keyword too ("2.key"). For anyone typing on a
+ * character's behalf (an NPC's action or behavior, see modules/npcs/).
+ * @param {object[]} items - The inventory it's in, in order.
+ * @param {object} item
+ * @returns {string|null} Null for an item with no keywords.
+ */
+export function itemTokenFor(items, item) {
+    const keyword = item.keywords?.[0];
+    const index = items.indexOf(item);
+    if (!keyword || index === -1) {
+        return null;
+    }
+    const nth = items.slice(0, index).filter((other) => keywordMatches(other.keywords ?? [], keyword)).length + 1;
+    return nth > 1 ? `${nth}.${keyword}` : keyword;
+}
+
+/**
  * A single item's own display name, with a "(xN)" quantity suffix when
  * it's a stack (see modules/stacking.js) of more than one. For listing
  * one item on its own - formatItemList below handles the "several items,

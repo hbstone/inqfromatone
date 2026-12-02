@@ -29,7 +29,7 @@ import path from 'path';
 import { Item } from '../Item.js';
 import { Npc } from '../Npc.js';
 import { validateActions } from '../npcs/actions.js';
-import { hasBehavior } from '../npcs/behaviors.js';
+import { behaviorCollects, hasBehavior, validateBehavior } from '../npcs/behaviors.js';
 import { validateDialogue } from '../npcs/dialogue.js';
 import { validateSenses } from '../senses.js';
 import { assertUniqueKeys } from './assertUniqueKeys.js';
@@ -125,6 +125,19 @@ function npcItemRefs(npcData, npcId, pack, items) {
     });
 }
 
+// Whether an NPC could ever carry anything: it starts with something, is
+// given things, can pick them up (an action, or a behavior that collects,
+// anywhere in its routine too).
+function canHoldItems(template) {
+    const behaviors = [template.behaviors, ...(template.routine ?? []).map((entry) => entry.behaviors)];
+    return (
+        template.accepts === true ||
+        template.carries.length > 0 ||
+        Boolean(template.actions?.includes('get')) ||
+        behaviors.some((set) => Object.keys(set ?? {}).some(behaviorCollects))
+    );
+}
+
 /**
  * Load zone/room/item content data into a World.
  * @param {import("../World.js").World} world
@@ -210,20 +223,22 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
             (npcData.routine ?? []).forEach((entry, index) =>
                 validateSenses(entry.senses, `NPC "${npcId}" routine post ${index + 1}`),
             );
-            for (const behavior of Object.keys(npcData.behaviors ?? {})) {
+            for (const [behavior, settings] of Object.entries(npcData.behaviors ?? {})) {
                 if (!hasBehavior(behavior)) {
                     console.warn(`NPC "${npcId}" has unknown behavior "${behavior}"; it will be ignored.`);
                 }
+                validateBehavior(behavior, settings, `NPC "${npcId}"`);
             }
-            for (const entry of npcData.routine ?? []) {
-                for (const behavior of Object.keys(entry.behaviors ?? {})) {
+            (npcData.routine ?? []).forEach((entry, index) => {
+                for (const [behavior, settings] of Object.entries(entry.behaviors ?? {})) {
                     if (!hasBehavior(behavior)) {
                         console.warn(
                             `NPC "${npcId}" has unknown behavior "${behavior}" in its routine; it will be ignored.`,
                         );
                     }
+                    validateBehavior(behavior, settings, `NPC "${npcId}" routine post ${index + 1}`);
                 }
-            }
+            });
             npcTemplates.set(npcId, {
                 ...npcData,
                 id: npcId,
@@ -343,8 +358,7 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
                 }
                 // Belongings are saved per NPC id (see belongings.js), so
                 // two of one that has any would share, and copy, them.
-                const holdsItems = template.accepts || template.carries.length > 0 || template.actions?.includes('get');
-                if (holdsItems && spawned.has(template.id)) {
+                if (canHoldItems(template) && spawned.has(template.id)) {
                     throw new Error(
                         `NPC "${template.id}" is listed in more than one place, but it can carry items, which are saved per NPC. Make a near-identical NPC with its own key for each place.`,
                     );

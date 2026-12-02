@@ -837,7 +837,11 @@ order, each firing with its `chance`, and the first that actually does
 something ends the pulse. So an NPC does at most one thing per pulse, and
 a chance of 0.1 is about once every 10 pulses. Each pulse is guarded, so a
 broken theme behavior is logged rather than fatal. Unknown behavior names
-are warned about at load and ignored.
+are warned about at load and ignored. A behavior can register a
+`validate` for its settings, run at load for the NPC and each routine
+post (a bad setting fails at startup), and `collects: true` if it can
+leave the NPC carrying things, so the loader applies "one of each" (see
+"NPC belongings").
 
 - `wander` `{ chance, leaveZone? }`: steps through a random exit, staying
   in its current zone unless `leaveZone` is true. It reuses the player
@@ -847,6 +851,14 @@ are warned about at load and ignored.
 - `ambient` `{ chance, says?, emotes? }`: one random line to the room,
   either spoken (`An old groundskeeper says, "..."`) or an emote
   (`An old groundskeeper hums.`). Only fires when a player is there.
+- `scavenge` `{ chance, keywords }`: picks up one thing lying in the room
+  that has one of `keywords` exactly (case aside), so "rat" doesn't find
+  the rations: a sweeper's "litter", a dog's "bone". Never from a person
+  or a container, and only while it can see. It's a real `get` through
+  `runCommand`, so the room sees it (noticing and all), and the item is
+  named by `itemSearch.js`'s `itemTokenFor` (`2.bone` when needed). What
+  it collects it keeps (see "NPC belongings"); nothing disposes of it yet.
+  The western dog scavenges bones; there's one on the trail.
 
 **Display.** NPCs show in `look` and on entering a room the same way
 players do: a line each, with their presence (see "Presence" below).
@@ -858,9 +870,9 @@ Tier 1 routines and Tier 2 dialogue are below.
 **Only the owner decides an item leaves their inventory.** Nobody,
 player or NPC, takes something from someone else (that would be a
 `steal`, which doesn't exist). So an NPC gets things two ways: someone
-hands them over with `give`, or it picks them up from the room (not built
-yet: a higher tier's `get`, or a behavior limited to certain items, like
-a sweeper's or a scavenger's).
+hands them over with `give`, or it picks them up from the room (a higher
+tier's `get`, see "NPC actions", or the `scavenge` behavior, limited to
+certain items).
 
 - **`"accepts": true`** in content lets players `give` an NPC things.
   Without it, it refuses, as before.
@@ -926,8 +938,8 @@ A higher tier can have an NPC do something, not just say it
   as if it's done.
 - **Remembered:** what came of it ("You give a pen to Alice.") is kept
   with what it said, and shown to later AI calls as "Then you did".
-- **Only through a higher tier for now.** Scripted behaviors that pick
-  things up (a sweeper, a scavenger, limited to certain items) are next.
+- **Scripted NPCs** pick things up with the `scavenge` behavior instead
+  (see "NPCs (Tier 0)").
 
 ## NPC routines (Tier 1)
 

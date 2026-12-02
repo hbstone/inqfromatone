@@ -4,7 +4,10 @@
 // registerBehavior. See ARCHITECTURE.md's "NPCs".
 import { registerBehavior, pick } from './behaviors.js';
 import { movePlayer, OPPOSITES } from '../commands/move.js';
+import { runCommand } from '../commands/runCommand.js';
+import { itemTokenFor } from '../itemSearch.js';
 import { nameFor, tellRoom } from '../naming.js';
+import { canSense } from '../senses.js';
 
 // "wander": { "chance", "leaveZone"? } - step through a random exit. Stays
 // inside the NPC's current zone unless leaveZone is true, so a town's
@@ -45,3 +48,39 @@ registerBehavior('ambient', ({ npc, settings, world, random }) => {
     tellRoom(room, render);
     return true;
 });
+
+// "scavenge": { "chance", "keywords": [...] } - pick up one thing lying in
+// the room that has one of these keywords (a sweeper's "litter", a dog's
+// "bone"). Only an exact keyword counts, so "rat" doesn't find the rations,
+// and only what's on the floor: nobody takes from a person or a container.
+// It's a real `get` (see runCommand.js), so the room sees it as it would a
+// player's, noticing and all. Only while the NPC can see. What it picks up
+// it keeps (see belongings.js), so it's one of each, like any NPC that can
+// carry things.
+registerBehavior(
+    'scavenge',
+    ({ npc, settings, world }) => {
+        const room = world.getRoomById(npc.roomId);
+        const wanted = settings.keywords.map((k) => k.toLowerCase());
+        const item = room.inventory.find((i) => i.keywords?.some((k) => wanted.includes(k)));
+        const token = item && itemTokenFor(room.inventory, item);
+        if (!token || !canSense(npc, 'sight')) {
+            return false;
+        }
+        runCommand(world, npc, `get ${token}`, { allowed: ['get'] });
+        return !room.inventory.includes(item);
+    },
+    {
+        collects: true,
+        validate: (settings, where) => {
+            const { keywords } = settings;
+            if (
+                !Array.isArray(keywords) ||
+                keywords.length === 0 ||
+                !keywords.every((k) => typeof k === 'string' && k)
+            ) {
+                throw new Error(`${where} needs a non-empty "keywords" list: what it picks up.`);
+            }
+        },
+    },
+);

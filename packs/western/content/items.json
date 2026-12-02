@@ -39,5 +39,13 @@
         "keywords": ["bottle", "whiskey"],
         "size": "small",
         "weight": 1
+    },
+    {
+        "key": "bone",
+        "name": "a sun-bleached bone",
+        "description": "A long bone, picked clean and bleached white by the sun. Something's been gnawing the ends.",
+        "keywords": ["bone", "sun-bleached"],
+        "size": "small",
+        "weight": 0.5
     }
 ]

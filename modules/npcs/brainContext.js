@@ -31,8 +31,7 @@ import { nameFor } from '../naming.js';
 import { presenceOf } from '../presence.js';
 import { canSense } from '../senses.js';
 import { UNHEARD } from '../commands/emote.js';
-import { formatItemList, itemDisplayName } from '../itemSearch.js';
-import { keywordMatches } from '../keywordMatch.js';
+import { formatItemList, itemDisplayName, itemTokenFor } from '../itemSearch.js';
 import { howLongAgo, MEMORY_MINUTES } from './knowledge.js';
 import { recentTalk } from './conversation.js';
 import { acquaintanceOf, subjectKey, willShare } from './relationships.js';
@@ -264,17 +263,10 @@ function actionLines({ verbs, carrying, lyingHere }) {
     return lines;
 }
 
-// Items with a token each that finds that one (resolveItemToken's
-// ordinals: the second letter is "2.letter").
+// Items with a token each that finds that one (the second letter is
+// "2.letter").
 function itemTokens(items) {
-    return items.map((item, index) => {
-        const keyword = item.keywords?.[0];
-        if (!keyword) {
-            return { name: itemDisplayName(item), token: null };
-        }
-        const nth = items.slice(0, index).filter((other) => keywordMatches(other.keywords ?? [], keyword)).length + 1;
-        return { name: itemDisplayName(item), token: nth > 1 ? `${nth}.${keyword}` : keyword };
-    });
+    return items.map((item) => ({ name: itemDisplayName(item), token: itemTokenFor(items, item) }));
 }
 
 function familiarity(days) {
