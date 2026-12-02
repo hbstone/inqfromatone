@@ -87,6 +87,7 @@ const view = (npc, asker, room, now = NOW) => brainContext(npc, { asker, room, t
             how: 'asked',
             emote: 'squints.',
             says: 'Brass, it was.',
+            did: null,
             when: 'just now',
         },
     ]);

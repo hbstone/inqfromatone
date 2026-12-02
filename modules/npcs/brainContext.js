@@ -31,7 +31,8 @@ import { nameFor } from '../naming.js';
 import { presenceOf } from '../presence.js';
 import { canSense } from '../senses.js';
 import { UNHEARD } from '../commands/emote.js';
-import { formatItemList } from '../itemSearch.js';
+import { formatItemList, itemDisplayName } from '../itemSearch.js';
+import { keywordMatches } from '../keywordMatch.js';
 import { howLongAgo, MEMORY_MINUTES } from './knowledge.js';
 import { recentTalk } from './conversation.js';
 import { acquaintanceOf, subjectKey, willShare } from './relationships.js';
@@ -182,6 +183,7 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
             how: entry.how ?? 'asked',
             emote: entry.emote ?? null,
             says: entry.says ?? null,
+            did: entry.did ?? null,
             when: howLongAgo(entry.at, now),
         }));
 
@@ -203,7 +205,19 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
                   .map((c) => ({ seenAs: nameFor(c, npc), doing: presenceOf(c, time.hour) }))
             : [];
 
+    // What it could do, if its content gives it any actions (see
+    // actions.js): its verbs, and the things they'd apply to, each with a
+    // word that finds it.
+    const actions = npc.actions?.length
+        ? {
+              verbs: [...npc.actions],
+              carrying: itemTokens(npc.inventory),
+              lyingHere: room && sees ? itemTokens(room.inventory) : [],
+          }
+        : null;
+
     return {
+        actions,
         self: {
             name: npc.name,
             persona: npc.persona ?? null,
@@ -222,6 +236,45 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
         withheld,
         drewOn: [...drewOn],
     };
+}
+
+const VERB_HELP = {
+    give: 'give the one talking to you something you carry',
+    get: 'pick up something lying here',
+    drop: 'put down something you carry',
+};
+
+// What it can do, with the word in brackets for "item". Item names are
+// content's, not players', so they aren't quoted.
+function actionLines({ verbs, carrying, lyingHere }) {
+    const listed = (items) =>
+        items
+            .filter((i) => i.token)
+            .map((i) => `${i.name} [${i.token}]`)
+            .join(', ') || 'nothing';
+    const lines = [
+        `What you can do with "action" (at most one, only if you would): ${verbs.map((v) => `${v} (${VERB_HELP[v]})`).join('; ')}.`,
+    ];
+    if (verbs.includes('give') || verbs.includes('drop')) {
+        lines.push(`You carry: ${listed(carrying)}.`);
+    }
+    if (verbs.includes('get')) {
+        lines.push(`Lying here: ${listed(lyingHere)}.`);
+    }
+    return lines;
+}
+
+// Items with a token each that finds that one (resolveItemToken's
+// ordinals: the second letter is "2.letter").
+function itemTokens(items) {
+    return items.map((item, index) => {
+        const keyword = item.keywords?.[0];
+        if (!keyword) {
+            return { name: itemDisplayName(item), token: null };
+        }
+        const nth = items.slice(0, index).filter((other) => keywordMatches(other.keywords ?? [], keyword)).length + 1;
+        return { name: itemDisplayName(item), token: nth > 1 ? `${nth}.${keyword}` : keyword };
+    });
 }
 
 function familiarity(days) {
@@ -367,7 +420,11 @@ export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {})
                 const to = s.toAsker ? 'the one asking' : quoted(s.to);
                 const said = [s.emote && `(${quoted(s.emote)})`, s.says && quoted(s.says)].filter(Boolean);
                 const how = { said: 'when they said', given: 'when they gave you' }[s.how] ?? 'asked about';
-                return `- To ${to}, ${s.when}, ${how} ${quoted(s.asked)}: ${said.join(' ')}`;
+                // What it did, as the game told it ("You give a pen to a
+                // bearded man."), quoted since it names people as players
+                // describe themselves.
+                const did = s.did ? ` Then you did: ${quoted(s.did)}` : '';
+                return `- To ${to}, ${s.when}, ${how} ${quoted(s.asked)}: ${said.join(' ')}${did}`;
             }),
         );
     }
@@ -380,6 +437,10 @@ export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {})
             'What has been said and done around you just now, oldest first:',
             ...view.conversation.map(talkLine),
         );
+    }
+
+    if (view.actions) {
+        lines.push('', ...actionLines(view.actions));
     }
 
     if (asked !== undefined) {

@@ -334,6 +334,8 @@ function setUp(template = CLERK) {
     );
     assert.throws(() => load({ accepts: true }), /"test\/town\/clerk" is listed in more than one place/);
     assert.throws(() => load({ carries: ['stamp'] }), /listed in more than one place/);
+    assert.throws(() => load({ actions: ['get'] }), /listed in more than one place/, 'it could pick things up');
+    assert.doesNotThrow(() => load({ actions: ['drop'] }));
     assert.doesNotThrow(() => load({}));
 }
 

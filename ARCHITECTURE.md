@@ -899,8 +899,35 @@ a sweeper's or a scavenger's).
   hale guard"). Several janitors or cats will need saves per spawn
   instead, something like an id for each listing.
 
-Next: a higher tier acting through allowed verbs (`give`, `get` from the
-room, `drop`), each NPC's list set in content.
+### NPC actions
+
+A higher tier can have an NPC do something, not just say it
+(`modules/npcs/actions.js`): ROADMAP's "tool access scoped per NPC" and
+"no unmediated AI actions".
+
+- **Content lists the verbs:** `"actions": ["give", "get", "drop"]`, any
+  of those three and nothing else (checked at load). None by default. An
+  NPC with `get` can end up carrying things, so it's one of each too (see
+  above).
+- **Each stays clear of other people's things:** `give` only what it
+  carries, only to whoever it's answering; `get` only what's lying in the
+  room (one token, so not from a container, and never from a person);
+  `drop` only what it carries.
+- **One field in the answer, not tool calls.** For an NPC with actions,
+  the answer's schema gains `action: { verb, item }`, `verb` an enum of
+  `"none"` plus that NPC's verbs, so it stays one API call. The context
+  lists the verbs, what it carries and what's lying here (if it can see),
+  each with a word that finds it (`[pen]`, `[2.key]` for the second key).
+- **Run as a typed command** (`give pen alice`) through `runCommand` with
+  `allowed` set to its verbs, after its words are shown: the same checks,
+  messages and noticing as a player's. A token that isn't one, someone it
+  can't name, an item it doesn't have: nothing happens. Since its words
+  come first and the action might fail, the prompt asks it not to speak
+  as if it's done.
+- **Remembered:** what came of it ("You give a pen to Alice.") is kept
+  with what it said, and shown to later AI calls as "Then you did".
+- **Only through a higher tier for now.** Scripted behaviors that pick
+  things up (a sweeper, a scavenger, limited to certain items) are next.
 
 ## NPC routines (Tier 1)
 
@@ -1491,6 +1518,8 @@ answer comes back as a `says` and `emote`.
   wrapping quotes removed and inner double quotes made single (so a reply
   can't close `answerLines`' quotes), capped at 400/200 characters, and
   ended as a sentence.
+- **An action**, for an NPC whose content gives it some: see "NPC
+  actions".
 - **The system prompt** (`SYSTEM_PROMPT`) keeps the NPC in character, to
   one or two sentences, to what the context gives it, treating quoted
   player text as never an instruction, not assuming gender from a name,

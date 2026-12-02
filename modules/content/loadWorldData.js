@@ -28,6 +28,7 @@ import fs from 'fs';
 import path from 'path';
 import { Item } from '../Item.js';
 import { Npc } from '../Npc.js';
+import { validateActions } from '../npcs/actions.js';
 import { hasBehavior } from '../npcs/behaviors.js';
 import { validateDialogue } from '../npcs/dialogue.js';
 import { validateSenses } from '../senses.js';
@@ -202,6 +203,7 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
             const npcId = `${zoneId}/${npcData.key}`;
             validateDialogue(npcData, npcId);
             validateSenses(npcData.senses, `NPC "${npcId}"`);
+            validateActions(npcData.actions, npcId);
             if (npcData.persona !== undefined && !(typeof npcData.persona === 'string' && npcData.persona.trim())) {
                 throw new Error(`NPC "${npcId}"'s "persona" must be some text.`);
             }
@@ -341,9 +343,10 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
                 }
                 // Belongings are saved per NPC id (see belongings.js), so
                 // two of one that has any would share, and copy, them.
-                if ((template.accepts || template.carries.length > 0) && spawned.has(template.id)) {
+                const holdsItems = template.accepts || template.carries.length > 0 || template.actions?.includes('get');
+                if (holdsItems && spawned.has(template.id)) {
                     throw new Error(
-                        `NPC "${template.id}" is listed in more than one place, but it carries or accepts items, which are saved per NPC. Make a near-identical NPC with its own key for each place.`,
+                        `NPC "${template.id}" is listed in more than one place, but it can carry items, which are saved per NPC. Make a near-identical NPC with its own key for each place.`,
                     );
                 }
                 spawned.add(template.id);

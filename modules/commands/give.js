@@ -60,6 +60,7 @@ export const give = (world, args, character) => {
     const reaction =
         recipient.isNpc && notices.get(recipient) !== 'unnoticed'
             ? answerNowOrLater(hearGiven(recipient, character, message, { room }), {
+                  world,
                   npc: recipient,
                   speaker: character,
                   room,

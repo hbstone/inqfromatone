@@ -35,6 +35,8 @@ export class Npc extends Character {
      *   something (see modules/npcs/dialogue.js).
      * @param {boolean} [template.accepts] - Whether they take what they're
      *   handed with `give` (see modules/commands/give.js).
+     * @param {string[]} [template.actions] - Verbs a higher brain tier can
+     *   have them use (see modules/npcs/actions.js).
      * @param {object[]} [template.carrying] - Items they start with, already
      *   made from the template's "carries" by the loader; anything saved
      *   replaces them (see modules/npcs/belongings.js).
@@ -68,6 +70,7 @@ export class Npc extends Character {
             toldReply,
             givenReply,
             accepts,
+            actions,
             carrying,
             thinking,
             senses,
@@ -93,6 +96,7 @@ export class Npc extends Character {
         this.toldReply = toldReply ?? null;
         this.givenReply = givenReply ?? null;
         this.accepts = accepts === true;
+        this.actions = actions ?? [];
         this.inventory = carrying ?? [];
         this.thinking = thinking ?? null;
         this.senses = senses ?? {};

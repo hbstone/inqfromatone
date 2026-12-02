@@ -34,6 +34,7 @@ export const sayto = (world, args, character) => {
     const message = formatSpeech(raw);
     const reaction = target.isNpc
         ? answerNowOrLater(hearTold(target, character, message, { room }), {
+              world,
               npc: target,
               speaker: character,
               room,

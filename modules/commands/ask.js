@@ -35,6 +35,7 @@ export const ask = (world, args, character) => {
 
     const answer = target.isNpc
         ? answerNowOrLater(answerFor(target, topic, { asker: character, room }), {
+              world,
               npc: target,
               speaker: character,
               room,
