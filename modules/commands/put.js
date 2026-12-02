@@ -10,9 +10,10 @@ import { tellRoomNoticing } from '../notice.js';
 // stripped the same way give.js strips "to" - the container keyword is
 // just everything after the item keyword. Both the item and the
 // container are found by keyword in the character's own inventory first,
-// then the room floor - same order look.js already searches in. Doesn't
-// reach into a container that's itself stowed inside another container;
-// take it out first.
+// then the room floor - same order look.js already searches in - and the
+// container also among what they're wearing (a belt pouch), between the
+// two. Doesn't reach into a container that's itself stowed inside another
+// container; take it out first.
 export const put = (world, args, character) => {
     const itemToken = args[0];
     const containerToken = args.slice(1).join(' ').replace(/^in /i, '');
@@ -32,7 +33,11 @@ export const put = (world, args, character) => {
         return "You don't have that and don't see it here.";
     }
 
-    const containerResult = resolveItemToken(containerToken, sources);
+    const containerResult = resolveItemToken(containerToken, [
+        character.inventory,
+        Object.values(character.equipment),
+        room.inventory,
+    ]);
     if (containerResult.error) {
         return containerResult.error;
     }

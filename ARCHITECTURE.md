@@ -329,7 +329,9 @@ contents. `in`/`from` are optional/cosmetic, stripped the same way
 `give.js` already strips a leading `to` - the container keyword is just
 whatever comes after the item keyword. All three find the container by
 keyword in the character's own inventory first, then the room floor -
-same order `look` already searched in - and none of them reach into a
+same order `look` already searched in. `get` and `put` also find one
+that's being worn (a belt pouch), after the inventory - and none of them
+reach into a
 container that's itself stowed inside another container; it has to come
 out first.
 
@@ -830,7 +832,7 @@ they know (see "Knowledge" below) and what they carry (see "NPC
 belongings") is kept.
 
 **Behaviors are a registry** (`modules/npcs/behaviors.js`,
-`registerBehavior(name, run)`), like commands. Core registers two
+`registerBehavior(name, run)`), like commands. Core registers four
 (`modules/npcs/index.js`); themes add their own without touching core.
 Every 10 seconds each NPC gets a pulse: its behaviors are tried in random
 order, each firing with its `chance`, and the first that actually does
@@ -839,9 +841,17 @@ a chance of 0.1 is about once every 10 pulses. Each pulse is guarded, so a
 broken theme behavior is logged rather than fatal. Unknown behavior names
 are warned about at load and ignored. A behavior can register a
 `validate` for its settings, run at load for the NPC and each routine
-post (a bad setting fails at startup), and `collects: true` if it can
-leave the NPC carrying things, so the loader applies "one of each" (see
-"NPC belongings").
+post (a bad setting fails at startup), and `collects` (true, or a
+function of its settings) if it can leave the NPC carrying things, so the
+loader applies "one of each" (see "NPC belongings").
+
+- **Any behavior can have a `when`** (see "Conditions"), checked before
+  its chance and at load like any other: `"when": { "carrying": "bone" }`
+  with a chance of 0.2 is "while it has a bone, one pulse in five". When
+  it doesn't hold, the behavior is skipped and the pulse goes on to the
+  others.
+- **Labels: `name:label`** lists one behavior more than once with its own
+  settings (`act:gnaw`, `act:release`; two `ambient` sets).
 
 - `wander` `{ chance, leaveZone? }`: steps through a random exit, staying
   in its current zone unless `leaveZone` is true. It reuses the player
@@ -859,6 +869,23 @@ leave the NPC carrying things, so the loader applies "one of each" (see
   named by `itemSearch.js`'s `itemTokenFor` (`2.bone` when needed). What
   it collects it keeps (see "NPC belongings"); nothing disposes of it yet.
   The western dog scavenges bones; there's one on the trail.
+- `act` `{ chance, does }`: typed lines the NPC runs in order through
+  `runCommand`, as a player would type them, so they're checked like a
+  player's and the room sees them (`#bone` in an emote names the item).
+  Only `say`, `emote`, `get`, `drop`, `put`, `wear` and `remove`, checked
+  at load. A line that moves nothing (a `drop` of what it doesn't have)
+  stops the rest, so it never emotes about what it didn't manage. It
+  counts as collecting only if a line is a `get`. The western dog gnaws
+  its bone, and sometimes drops it (and may scavenge it again):
+
+    ```json
+    "act:release": { "chance": 0.15, "when": { "carrying": "bone" },
+                     "does": ["emote gnaws briefly on #bone before releasing it.", "drop bone"] }
+    ```
+
+    A pipe smoker would be `"when": { "wearing": "pouch", "not": { "carrying": "pipe" } }`
+    to `get pipe pouch`, another to puff while carrying it, and a bedtime
+    routine post with a chance of 1 to `put pipe pouch`.
 
 **Display.** NPCs show in `look` and on entering a room the same way
 players do: a line each, with their presence (see "Presence" below).
@@ -1347,7 +1374,11 @@ do:
 { "keywords": ["whiskey"], "when": { "phase": ["dawn", "day", "high-noon"] }, "says": "This early? It's medicinal." }
 ```
 
-- **Core registers `phase`** (a phase name or a list). Packs add their own
+- **Core registers `phase`** (a phase name or a list); `carrying` and
+  `wearing` (the NPC has something with that whole keyword, or any of a
+  list, in hand or in an equipment slot; a pipe inside a pouch isn't in
+  hand); and `not`, holding when the `when` it's given doesn't
+  (`"not": { "carrying": "pipe" }`). Packs add their own
   with `pack.registerCondition(name, { test, validate })`: `test(value,
 context)` decides, with `context` holding the NPC, the asker, the room
   and the game time; `validate(value)` says what's wrong with a value as
@@ -1355,8 +1386,9 @@ context)` decides, with `context` holding the NPC, the asker, the room
 - **Checked at startup:** an unknown condition name or a bad value fails
   the load with where it was. Packs register before content loads, so
   their conditions count.
-- **Used by** topics so far. Routine posts, senses and anything else that
-  wants "only while ..." can take a `when` the same way.
+- **Used by** topics and behaviors (routine posts' behaviors included).
+  Routine posts themselves, senses and anything else that wants "only
+  while ..." can take a `when` the same way.
 
 ## Switchboard
 

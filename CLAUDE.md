@@ -25,7 +25,8 @@ a message, saving a file), check this list and grep for the obvious name.
 - `modules/color.js`: `capitalizeFirst` (skips leading color codes),
   `stripColors`.
 - `modules/keywordMatch.js`: `keywordMatches` (does a typed token match
-  someone's or something's keywords).
+  someone's or something's keywords, fuzzily); `hasKeyword(item, wanted)`
+  (a whole keyword, for content naming things: scavenge, `carrying`).
 
 **People and messages**
 
