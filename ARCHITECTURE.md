@@ -1538,7 +1538,8 @@ answer comes back as a `says` and `emote`.
   said before may have been a guess, so it can doubt it later.
 - **Logged:** one JSON line per call, a file per month in the server's
   local time (`saves/<game>/logs/ai-2026-11.jsonl`, `aiLogFile`): NPC,
-  asker, question, outcome, answer, milliseconds, and tokens. Old months
+  asker, question, outcome, answer, milliseconds, and tokens, plus, for an
+  NPC that could act, the action it chose (`"none"` included). Old months
   can be archived or deleted by hand.
 - **`aiusage`** (`modules/npcs/aiUsage.js`) reports from that log: calls
   in the last hour against the limit (live, from the tier), calls, tokens

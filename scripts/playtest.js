@@ -12,7 +12,8 @@
 //
 // The AI tier is off unless --ai is given (and MUD_ANTHROPIC_API_KEY is
 // set): a playtest costs nothing by default. With --ai, the AI log is
-// printed too.
+// printed too: each call's outcome and time, and for an NPC that could act,
+// the action it chose ("action: give key", or "action: none").
 //
 // A scene is JSON:
 //
@@ -221,7 +222,13 @@ async function main() {
             for (const file of fs.readdirSync(aiLogs)) {
                 for (const line of fs.readFileSync(path.join(aiLogs, file), 'utf8').trim().split('\n')) {
                     const entry = JSON.parse(line);
-                    console.log(`${entry.outcome}: "${entry.asked}"${entry.ms ? ` (${entry.ms}ms)` : ''}`);
+                    // What an NPC that could act chose to do, if anything
+                    // (see modules/npcs/actions.js): "none" is a choice too.
+                    const action =
+                        entry.action === undefined
+                            ? ''
+                            : `, action: ${entry.action === 'none' ? 'none' : `${entry.action.verb} ${entry.action.item}`}`;
+                    console.log(`${entry.outcome}: "${entry.asked}"${entry.ms ? ` (${entry.ms}ms)` : ''}${action}`);
                 }
             }
             console.log();
