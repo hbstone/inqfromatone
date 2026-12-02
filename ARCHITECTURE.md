@@ -1434,14 +1434,17 @@ What's just been said and done near an NPC
 (`modules/npcs/conversation.js`), so the AI answers as part of the
 conversation instead of each line on its own.
 
-- **A `speech` event** from `say`, `sayto`, `ask`, `emote` and NPC
-  answers (`{ room, speaker, kind, text, parts, to, answer }`, with `text` a
-  function of the viewer for an emote, which names people per viewer, and
-  `parts` its said/done split, also per viewer).
-  Anything new that's said or done out loud should emit it too.
+- **A `speech` event** from `say`, `sayto`, `ask`, `emote`, `give` and NPC
+  answers (`{ room, speaker, kind, text, parts, to, answer, audience }`,
+  with `text` a function of the viewer for an emote, which names people
+  per viewer, and `parts` its said/done split, also per viewer; `audience`
+  limits which NPCs it reached, for a give someone kept quiet and the
+  reaction to it). Anything new that's said or done out loud should emit
+  it too.
 - **Kept by NPCs that can escalate** (`escalates`: a topic,
-  `unknownTopic` or `toldReply` marked to), as they perceive it: speech
-  if they can hear, their own answers always. An emote is split (see
+  `unknownTopic`, `toldReply` or `givenReply` marked to), as they perceive
+  it: speech if they can hear, a give if they saw it, their own answers
+  always. An emote is split (see
   "Emotes and the senses" under Senses): one that sees but can't hear
   gets the action with each quote marked as unheard; one that hears but
   can't see gets only the quotes, from "someone you couldn't see", which

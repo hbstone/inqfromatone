@@ -80,6 +80,16 @@ export const give = (world, args, character) => {
                 : `${nameFor(character, viewer)} gives ${message} to ${nameFor(recipient, viewer)}.`,
         { then: reactionTo },
     );
+    // For NPCs following the conversation (see modules/npcs/conversation.js):
+    // the give, for those who saw it, then any reaction.
+    emit('speech', {
+        room,
+        speaker: character,
+        kind: 'give',
+        text: message,
+        to: recipient,
+        audience: (npc) => notices.get(npc) !== 'unnoticed',
+    });
     if (reaction) {
         for (const [viewer, outcome] of notices) {
             if (outcome === 'unnoticed' && viewer !== recipient && audience(viewer)) {

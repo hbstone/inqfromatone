@@ -294,6 +294,9 @@ function talkLine(line) {
     if (line.kind === 'ask') {
         return `- ${who} asked ${to ?? 'someone'} about ${quoted(line.text)}`;
     }
+    if (line.kind === 'give') {
+        return `- ${who} gave ${to ?? 'someone'} ${quoted(line.text)}`;
+    }
     return `- ${who} said${to ? ` to ${to}` : ''}: ${quoted(line.text)}`;
 }
 
