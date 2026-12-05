@@ -5,5 +5,5 @@ see also: abbreviations
 help
 help <topic>
 commands
-Help lists its topics, and help <topic> reads one; part of a word will
-do. Commands lists every command there is.
+{Chelp{x on its own lists the topics, and {Chelp <topic>{x reads one; part
+of a word will do. {Ccommands{x lists every command there is.

@@ -8,6 +8,7 @@ presence clear
 What others see you doing when they look or walk in, in place of
 "is here":
 
-  presence leans against the bar, nursing a drink.
+  {Cpresence leans against the bar, nursing a drink.{x
 
-It clears when you leave the room. On its own, shows yours.
+{Cpresence{x on its own shows yours, and {Cpresence clear{x removes it. It
+also clears when you leave the room.

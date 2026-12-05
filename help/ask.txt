@@ -5,7 +5,7 @@ see also: say, sayto
 ask <someone> [about] <topic>
 Ask someone about something, in front of the room. A player answers in
 their own words. An NPC answers from what it knows: about itself, the
-place, what it has seen (ask about the bearded man) or what it has been
-told. Some keep what they know to themselves, unless they know and like
-you. You can also just talk to an NPC with sayto; it answers the same
-way when you mention something it knows about.
+place, what it has seen ({Cask keeper about the bearded man{x) or what it
+has been told. Some NPCs keep what they know to themselves unless they
+know and like you. You can also just talk to an NPC with {Csayto{x; it
+answers the same way when you mention something it knows about.
