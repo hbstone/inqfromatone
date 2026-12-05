@@ -61,7 +61,7 @@ export function resolveRoomRef(ref, pack, zoneKey) {
 }
 
 /**
- * The other way round: how a room written inside a zone would refer to
+ * The other way around: how a room written inside a zone would refer to
  * the room with this World id. resolveRoomRef(roomRefFrom(id, p, z), p, z)
  * is id.
  * @param {string} roomId - "pack/zone/key".
