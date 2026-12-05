@@ -56,7 +56,7 @@ registerCommand('remove', remove);
 // Communication
 registerCommand('say', say);
 registerCommand('sayto', sayto);
-registerCommand('tell', tell);
+registerCommand('tell', tell, { lineBreaks: true }); // only the one told sees it: see registry.js
 registerCommand('whisper', whisper);
 registerCommand('emote', emote);
 registerCommand('ask', ask);

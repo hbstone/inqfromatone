@@ -1,5 +1,5 @@
 import assert from 'assert/strict';
-import { renderColors, stripColors, capitalizeFirst } from '../modules/color.js';
+import { renderColors, stripColors, capitalizeFirst, escapeColors, lineBreaksToSpaces } from '../modules/color.js';
 
 // {rgb} cube codes map onto the real xterm 256-color cube:
 // index = 16 + 36r + 6g + b - so {500} is index 196, {050} is 46, etc.
@@ -48,6 +48,26 @@ import { renderColors, stripColors, capitalizeFirst } from '../modules/color.js'
     assert.equal(stripColors('{500}Room Name{x}'), 'Room Name');
     assert.equal(stripColors('no color here'), 'no color here');
     assert.doesNotThrow(() => stripColors('{ { {500 {zzz'));
+}
+
+// {/ is a line break: a color still on stops there; with color off it's a
+// plain newline
+{
+    assert.equal(renderColors('One.{/Two.'), 'One.\nTwo.', 'no color, no reset');
+    assert.equal(renderColors('{RRed.{/}Plain.'), '\x1b[38;5;196mRed.\x1b[0m\nPlain.\x1b[0m');
+    assert.equal(renderColors('{RRed.{x{/Plain.'), '\x1b[38;5;196mRed.\x1b[0m\nPlain.\x1b[0m', 'already reset');
+    assert.equal(stripColors('{ROne.{x{/Two.'), 'One.\nTwo.');
+    assert.equal(lineBreaksToSpaces('One.{/Two.{/}Three.'), 'One. Two. Three.');
+    assert.equal(capitalizeFirst('{/two'), '{/Two');
+}
+
+// "{{" is a literal "{": a code shown, not used
+{
+    assert.equal(renderColors('{{R is red, {{/ a new line'), '{R is red, {/ a new line');
+    assert.equal(stripColors('{{R and {{500'), '{R and {500');
+    assert.equal(lineBreaksToSpaces('{{/ stays, {/ goes'), '{{/ stays,   goes');
+    const typed = 'Jars.{/A {Ccold{x draft, {{ and all.';
+    assert.equal(renderColors(escapeColors(typed)), typed, 'escapeColors shows codes as typed');
 }
 
 // capitalizeFirst skips past any leading tokens to capitalize the first

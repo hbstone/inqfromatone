@@ -163,6 +163,12 @@ Give it a help topic: a `.txt` in `help/` (core) or the pack's
 `content/help/`, listing the verb under `commands:` (see ARCHITECTURE.md's
 "Help"). `tests/help.test.js` fails until you do.
 
+Writing or editing help: a conversational tone is fine, but help is
+instructions, so be exact about mechanics. Name the commands rather than
+describing them ("in `say` or `emote`", not "in what you say or do"), and
+show every command named in the prose in bright cyan: `{Ctell{x`. A code
+shown as text, not used, is escaped: `{{/`.
+
 ## Known traps
 
 - **Import cycle through gameClock.js.** gameClock → packs/game.js → the

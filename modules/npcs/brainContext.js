@@ -24,7 +24,8 @@
 // tier can stay consistent with it, or not, as the NPC would.
 //
 // Content (persona, descriptions, room text, sentiment reasons from packs,
-// a topic's notes) is trusted and shown as written.
+// a topic's notes) is trusted and shown as written, minus color codes; a
+// {/ line break in a description stays one.
 import { getGameTime, gameMinutes } from '../gameClock.js';
 import { stripColors } from '../color.js';
 import { nameFor } from '../naming.js';
@@ -61,6 +62,10 @@ export function playerText(text) {
 }
 
 const quoted = (text) => `"${playerText(text)}"`;
+
+// Content as written, minus color codes; a {/ paragraph break stays a
+// line break. Empty is null.
+const contentText = (text) => (text ? stripColors(text) : null);
 
 function relationship(npc, key) {
     const known = acquaintanceOf(npc, key);
@@ -230,12 +235,12 @@ export function brainContext(
         actions,
         self: {
             name: npc.name,
-            persona: npc.persona ?? null,
-            description: npc.description || null,
+            persona: contentText(npc.persona),
+            description: contentText(npc.description),
             doing: presenceOf(npc, time.hour),
             carrying: npc.inventory?.length ? formatItemList(npc.inventory) : null,
         },
-        place: room ? { name: room.name, description: room.description || null } : null,
+        place: room ? { name: contentText(room.name), description: contentText(room.description) } : null,
         time: { hour: time.hour, phase: time.phase ?? null },
         asker: asker ? { seenAs: nameFor(asker, npc), ...relationship(npc, subjectKey(asker)) } : null,
         present,
@@ -452,7 +457,7 @@ export function renderBrainContext(view, { asked, fallback, kind = 'ask' } = {})
     }
     if (fallback?.notes) {
         lines.push(
-            `Background you know about that (about you and your past, not something that has happened in this conversation; the asker hasn't been told any of it): ${fallback.notes}`,
+            `Background you know about that (about you and your past, not something that has happened in this conversation; the asker hasn't been told any of it): ${contentText(fallback.notes)}`,
         );
     }
     if (fallback) {

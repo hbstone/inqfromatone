@@ -66,7 +66,12 @@ and code in a single `index.js` entry point.)
    (`n?`, `n? anything`) runs nothing and reports what that word would
    resolve to (`explainCommand`), including when it's the start of a
    full-word-only command (`k?` → kill must be typed in full). The `command`
-   event doesn't fire for these, since nothing ran.
+   event doesn't fire for these, since nothing ran. `{ lineBreaks: true }`
+   lets a command keep a typed `{/` (the line-break code, see
+   `modules/color.js`); everywhere else `runCommand` turns it into a space,
+   so a player can't start a line in a room's output that passes for a
+   game message. `tell` takes them (only the one told sees it), and so will
+   building commands; `say`, `emote` and the rest don't.
 2. **Event bus** (done) — `modules/events.js` (`on`/`emit`), multiple
    listeners per event. Wired so far: `command` (after dispatch, in
    `game.js`) and `enterRoom`/`leaveRoom` (room movement, in
