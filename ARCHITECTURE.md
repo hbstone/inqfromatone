@@ -1692,32 +1692,45 @@ everyone.
 
 ## Building (OLC)
 
-Rooms can be built in-game with one-line commands (`modules/building/`):
-`dig <dir> <key> [name]`, `room name|desc|exit ...`, and `build` (what's
-pending), `build undo`, `build export`. A game turns them on with
-`"building": true` in `games/<name>.json` (the default game has it);
-without it they aren't registered. No access levels yet: only two people
-play and build, so anyone in such a game can build.
+Zones and rooms can be built in-game with one-line commands
+(`modules/building/`): `goto <room>`, `dig <dir> <key or zone/key>
+[name]`, `room name|desc|exit|indoors ...`, `zone new <key> <name>`, and
+`build` (what's pending), `build undo`, `build export`. A game turns them
+on with `"building": true` in `games/<name>.json` (the default game has
+it); without it they aren't registered. No access levels yet: only two
+people play and build, so anyone in such a game can build.
 
 - **A layer per game, exported into packs.** Edits are saved to
-  `saves/<game>/build.json` as they're made: every room touched since the
-  last export, by World id, with its name, description and exits written
-  the way its pack would (exits relative to its zone, `roomRefFrom`).
-  At startup `loadWorldData`'s `roomEdits` lays them over the packs'
-  rooms (`withRoomEdits`), so a built room goes through the same loader
-  as a pack's. `build export` writes them into each pack's
-  `zones/<zone>/rooms.json` (4-space JSON; `pnpm format` before
-  committing) and empties the layer. Packs are shared between games, so
-  building in one doesn't touch another until it's exported.
+  `saves/<game>/build.json` as they're made: every zone and room touched
+  since the last export, by World id, written the way its pack would
+  (a room's exits relative to its zone, `roomRefFrom`; `null` for a
+  field left to its default, like a room's `indoors` when it matches its
+  zone's). At startup `loadWorldData`'s `zoneEdits` and `roomEdits` lay
+  them over the packs (`withEdit`, `withRoomEdits`; a zone made in-game
+  has no folder yet), so what's built goes through the same loader as a
+  pack's content. `build export` writes them into each pack's
+  `zones/<zone>/zone.json` and `rooms.json` (making the folder for a new
+  zone; 4-space JSON, `pnpm format` before committing) and empties the
+  layer. Packs are shared between games, so building in one doesn't
+  touch another until it's exported.
+- **`goto`** takes a room named exactly as content would (no fuzzy
+  match) and must be typed in full. It's a builder's jump, not a move: no
+  `leaveRoom`/`enterRoom` events, so NPCs don't note it as a sighting,
+  and sneaking doesn't apply. The rooms just see "vanishes"/"appears".
+- **Zones** are made in the builder's current pack, empty; `dig` with
+  `zone/key` makes the first room there. A new zone is outdoors by
+  default (no `zone indoors` yet), so rooms in it use `room indoors on`.
 - **Live.** An edit changes the room at once. Drafts and staging are for
   when there are menus or prompts to build with.
 - **Undo** is per builder, latest first, kept while the server's up
   (`UNDO_MAX`), and cleared by export. It won't step over someone
-  else's later change to the same room (refused and dropped). Undoing a
-  dig removes the room, but not while someone or something is in it or
-  another room has a way in (refused, kept to try again).
+  else's later change to the same room or zone (refused and dropped).
+  Undoing a dig removes the room, but not while someone or something is
+  in it or another room has a way in; undoing `zone new`, not while the
+  zone has rooms (refused, kept to try again).
 - **Not yet:** deleting a room or changing its key (saves, routines and
-  other packs' exits name rooms by id), items, NPCs, zones. A
+  other packs' exits name rooms by id), moving a room to another zone,
+  editing a zone's name or settings, items, NPCs. A
   `build.json` that won't parse stops the server rather than being
   overwritten by the next edit.
 - **Line breaks:** `room` takes `{/` (registerCommand's `lineBreaks`),

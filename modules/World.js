@@ -20,6 +20,18 @@ export class World {
     }
 
     /**
+     * Take a zone with no rooms out of the world (undoing one made
+     * in-game, see modules/building/).
+     * @param {string} key
+     */
+    removeZone(key) {
+        if (this.getAllRooms().some((room) => room.zone === key)) {
+            throw new Error(`Zone "${key}" still has rooms.`);
+        }
+        this.zones.delete(key);
+    }
+
+    /**
      * @param {string} key
      * @returns {{ key: string, name: string, description: string, indoors: boolean }|null}
      */

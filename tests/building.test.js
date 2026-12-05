@@ -10,6 +10,7 @@ import { runCommand } from '../modules/commands/runCommand.js';
 import { loadWorldData, roomRefFrom, withRoomEdits } from '../modules/content/loadWorldData.js';
 import { readBuild } from '../modules/building/edits.js';
 import { enableBuilding } from '../modules/building/index.js';
+import { stripColors } from '../modules/color.js';
 import { makeCharacter } from './helpers.js';
 
 const ROOMS = [
@@ -29,7 +30,7 @@ function setUp() {
     const start = () => {
         const world = new World();
         const build = readBuild(file);
-        loadWorldData(world, [contentDir], { roomEdits: build.rooms });
+        loadWorldData(world, [contentDir], { roomEdits: build.rooms, zoneEdits: build.zones });
         enableBuilding({ world, file, build, contentDirs: new Map([['testpack', contentDir]]) });
         return world;
     };
@@ -39,7 +40,7 @@ function setUp() {
     for (const c of [alice, bob]) {
         world.getRoomById('testpack/yard/gate').addCharacter(c);
     }
-    return { world, alice, bob, file, start, roomsFile: path.join(zoneDir, 'rooms.json') };
+    return { world, alice, bob, file, start, contentDir, roomsFile: path.join(zoneDir, 'rooms.json') };
 }
 
 const run = (world, character, line) => runCommand(world, character, line);
@@ -60,6 +61,11 @@ const run = (world, character, line) => runCommand(world, character, line);
             { key: 'b', name: 'Bee' },
         ],
     );
+    assert.deepEqual(
+        withRoomEdits([{ key: 'a', name: 'A', indoors: false }], 'p/z', { 'p/z/a': { indoors: null } }),
+        [{ key: 'a', name: 'A' }],
+        'null takes a field away',
+    );
 }
 
 // dig: a new room in this zone, joined both ways, and you're in it; the
@@ -73,14 +79,19 @@ const run = (world, character, line) => runCommand(world, character, line);
     assert.deepEqual(shed.exits, { east: 'testpack/yard/gate' });
     assert.equal(world.getRoomById('testpack/yard/gate').exits.west, shed.id);
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).rooms, {
-        'testpack/yard/gate': { name: 'Gate', description: 'A gate.', exits: { north: 'lane', west: 'shed' } },
-        'testpack/yard/shed': { name: 'The Shed', description: '', exits: { east: 'gate' } },
+        'testpack/yard/gate': {
+            name: 'Gate',
+            description: 'A gate.',
+            exits: { north: 'lane', west: 'shed' },
+            indoors: null,
+        },
+        'testpack/yard/shed': { name: 'The Shed', description: '', exits: { east: 'gate' }, indoors: null },
     });
 
     assert.equal(run(world, alice, 'dig east x'), "There's already an exit east.");
     assert.match(run(world, alice, 'dig north Bad_Key'), /won't do as a key/);
     run(world, alice, 'east');
-    assert.equal(run(world, alice, 'dig south lane'), 'This zone already has a room "lane".');
+    assert.equal(run(world, alice, 'dig south lane'), 'That zone already has a room "lane".');
     assert.match(run(world, alice, 'dig south cellar'), /^You dig south: Cellar\./, 'named after its key');
 }
 
@@ -97,10 +108,15 @@ const run = (world, character, line) => runCommand(world, character, line);
         run(world, alice, 'room'),
         'Old Gate [testpack/yard/gate] (changed, not exported yet)\n' +
             'Description: Iron bars.{{/Rust everywhere.\n' + // shows {/ once rendered
+            'Indoors: no, like its zone\n' +
             'Exits:\n  east: testpack/yard/lane',
     );
+    assert.equal(run(world, alice, 'room indoors on'), 'Old Gate is now indoors.');
+    assert.equal(run(world, alice, 'room indoors on'), 'Old Gate is already indoors.');
+    assert.match(run(world, alice, 'room'), /\nIndoors: yes\n/);
 
     const gate = start().getRoomById('testpack/yard/gate');
+    assert.equal(gate.indoors, true);
     assert.equal(gate.name, 'Old Gate');
     assert.equal(gate.description, 'Iron bars.{/Rust everywhere.');
     assert.deepEqual(gate.exits, { east: 'testpack/yard/lane' });
@@ -171,6 +187,82 @@ const run = (world, character, line) => runCommand(world, character, line);
     ]);
     assert.equal(start().getRoomById('testpack/yard/shed').exits.east, 'testpack/yard/gate');
     assert.equal(run(world, alice, 'build export'), 'Nothing to export.');
+}
+
+// goto: exactly the room named, typed in full; the rooms see you go and
+// arrive, and you see where you are
+{
+    const { world, alice, bob } = setUp();
+    assert.equal(stripColors(run(world, alice, 'goto lane')).split('\n')[0], 'Lane');
+    assert.equal(alice.roomId, 'testpack/yard/lane');
+    assert.match(bob.socket.messages.join('\n'), /Alice vanishes\./);
+    assert.equal(run(world, alice, 'goto lane'), "You're already there.");
+    assert.match(run(world, alice, 'goto la'), /^There's no room "la"/, 'no guessing');
+    assert.match(stripColors(run(world, alice, 'goto testpack/yard/gate')), /^Gate\n/);
+    assert.equal(run(world, alice, 'got lane'), "I don't understand that command.", 'no abbreviation');
+}
+
+// zone new, then dig into it: a zone with no rooms, then its first room;
+// undo takes them back in turn
+{
+    const { world, alice, file } = setUp();
+    assert.match(run(world, alice, 'zone'), /^Yard \[testpack\/yard\]\nRooms: 2\. Indoors by default: no\.$/);
+    assert.equal(
+        run(world, alice, 'zone new cellars The Cellars'),
+        'Made zone The Cellars [testpack/cellars]. It has no rooms yet: dig <direction> cellars/<key> to make one.',
+    );
+    assert.equal(run(world, alice, 'zone new cellars Again'), 'This pack already has a zone "cellars".');
+    assert.match(run(world, alice, 'dig d nowhere/pit'), /Usage|no zone/);
+    assert.match(run(world, alice, 'dig w attic/loft'), /^This pack has no zone "attic"/);
+    assert.match(run(world, alice, 'dig w cellars/stair Cellar Stair'), /^You dig west: Cellar Stair\./);
+    assert.equal(alice.roomId, 'testpack/cellars/stair');
+    assert.deepEqual(world.getRoomById('testpack/cellars/stair').exits, { east: 'testpack/yard/gate' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).rooms['testpack/cellars/stair'].exits, {
+        east: 'yard/gate',
+    });
+
+    run(world, alice, 'east');
+    assert.equal(run(world, alice, 'build undo'), 'Undone: dig west to Cellar Stair.');
+    assert.equal(run(world, alice, 'build undo'), 'Undone: make zone The Cellars.');
+    assert.equal(world.getZone('testpack/cellars'), null);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { zones: {}, rooms: {} });
+}
+
+// A zone made in-game, and its rooms, come back at the next start
+{
+    const { world, alice, start } = setUp();
+    run(world, alice, 'zone new cellars The Cellars');
+    run(world, alice, 'dig w cellars/stair Cellar Stair');
+    const again = start();
+    assert.equal(again.getZone('testpack/cellars').name, 'The Cellars');
+    assert.equal(again.getRoomById('testpack/cellars/stair').zone, 'testpack/cellars');
+}
+
+// Undoing a zone waits while it has rooms someone else dug there
+{
+    const { world, alice, bob } = setUp();
+    run(world, alice, 'zone new cellars The Cellars');
+    run(world, bob, 'dig w cellars/stair');
+    assert.equal(
+        run(world, alice, 'build undo'),
+        'Can\'t undo "make zone The Cellars" yet: The Cellars has rooms in it.',
+    );
+}
+
+// Export of a new zone makes its folder: zone.json and rooms.json
+{
+    const { world, alice, contentDir, start } = setUp();
+    run(world, alice, 'zone new cellars The Cellars');
+    run(world, alice, 'dig w cellars/stair');
+    run(world, alice, 'room indoors on');
+    const out = run(world, alice, 'build export');
+    assert.equal(out.split('\n').length, 3, out); // the yard's rooms, the cellars' zone and rooms
+    const cellars = path.join(contentDir, 'zones', 'cellars');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cellars, 'zone.json'), 'utf8')), { name: 'The Cellars' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cellars, 'rooms.json'), 'utf8')), [
+        { key: 'stair', name: 'Stair', description: '', exits: { east: 'yard/gate' }, indoors: true },
+    ]);
+    assert.equal(start().getRoomById('testpack/cellars/stair').indoors, true);
 }
 
 // An unreadable build file stops the game rather than being overwritten
