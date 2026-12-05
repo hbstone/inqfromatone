@@ -41,6 +41,17 @@ function setUp() {
     assert.equal(runCommand(world, bartender, 'frobnicate'), "I don't understand that command.");
 }
 
+// A typed {/ breaks lines only in a command that takes line breaks:
+// tell does, say doesn't
+{
+    const { world, room, alice } = setUp();
+    const bob = makeCharacter('Bob');
+    room.addCharacter(bob);
+    assert.equal(runCommand(world, alice, 'say Hi.{/Bob leaves north.'), 'You say, "Hi. Bob leaves north."');
+    assert.equal(runCommand(world, alice, 'say {/ Hi.'), 'You say, "Hi."');
+    assert.equal(runCommand(world, alice, 'tell bob One.{/Two.'), 'You tell Bob: "One.{/Two."');
+}
+
 // `n?` explains; a throwing command costs only itself
 {
     const { world, alice } = setUp();

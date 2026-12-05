@@ -11,6 +11,7 @@
 // bartender's brain can say and give but not kill. Checked against the
 // command an input resolves to, so abbreviations don't get around it.
 import { resolveCommand, explainCommand } from './registry.js';
+import { lineBreaksToSpaces } from '../color.js';
 import { emit } from '../events.js';
 import { guard } from '../guard.js';
 
@@ -25,7 +26,7 @@ const NOT_UNDERSTOOD = "I don't understand that command.";
  * @returns {string|void} What the character sees.
  */
 export function runCommand(world, character, input, { allowed } = {}) {
-    const [typed, ...args] = input.trim().split(/\s+/);
+    const [typed, ...typedArgs] = input.trim().split(/\s+/);
 
     // `n?` (or `n?anything`, `n? more words`): say what the first word
     // would run, without running it - see explainCommand. Only a `?` in
@@ -40,7 +41,11 @@ export function runCommand(world, character, input, { allowed } = {}) {
     if (!resolved || (allowed && !allowed.includes(resolved.name))) {
         return NOT_UNDERSTOOD;
     }
-    const { name: command, handler } = resolved;
+    const { name: command, handler, lineBreaks } = resolved;
+    // A typed {/ breaks lines only where the command allows it (see
+    // registry.js): elsewhere it's a space, so nobody can start a line in
+    // the room's output that passes for the game's own.
+    const args = lineBreaks ? typedArgs : lineBreaksToSpaces(typedArgs.join(' ')).split(/\s+/).filter(Boolean);
     // A bug in one command costs that one command, not the server - see
     // modules/guard.js.
     const result = guard(
