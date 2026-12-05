@@ -27,9 +27,11 @@
 //            a line of their own in the room's output, looking like the
 //            game's.
 //
-// A "{" not followed by a recognized 3-digit, 1-letter or "/" payload is
-// left alone as literal text, not consumed or eaten - so stray "{"
-// characters in ordinary content never disappear or throw.
+// "{{" is a literal "{", for text that shows a code rather than using
+// it ("{{R is bright red", in help). A "{" not followed by a recognized
+// 3-digit, 1-letter or "/" payload is left alone as literal text too, not
+// consumed or eaten - so stray "{" characters in ordinary content never
+// disappear or throw.
 
 const RESET = '\x1b[0m';
 
@@ -64,12 +66,12 @@ const STYLE_ALIASES = {
 
 const LETTER_CLASS = Object.keys({ ...COLOR_ALIASES, ...STYLE_ALIASES }).join('');
 
-// A single token, matched anywhere: group 1 an {rgb} cube code, group 2 a
+// A single code, matched anywhere: group 1 an {rgb} cube code, group 2 a
 // single-letter alias, group 3 a {/ line break. The optional trailing "}"
-// is consumed either way but never required.
+// is consumed either way but never required. TOKEN_RE also matches the
+// "{{" escape, as group 4, so "{{R" is "{" and then "R", never a code.
 const TOKEN_BODY = `\\{(?:([0-5]{3})|([${LETTER_CLASS}])|(/))\\}?`;
-const LINE_BREAK_RE = /\{\/\}?/g;
-const TOKEN_RE = new RegExp(TOKEN_BODY, 'g');
+const TOKEN_RE = new RegExp(`${TOKEN_BODY}|(\\{\\{)`, 'g');
 
 // Zero or more tokens anchored at the start of a string, with no capture
 // groups of their own - just used to measure how much leading "token
@@ -101,7 +103,10 @@ function tokenToAnsi(cubeDigits, letter) {
 export function renderColors(str) {
     let usedColor = false;
     let open = false; // a color or underline is on, so a line break resets it
-    const rendered = str.replace(TOKEN_RE, (_match, cubeDigits, letter, lineBreak) => {
+    const rendered = str.replace(TOKEN_RE, (_match, cubeDigits, letter, lineBreak, escaped) => {
+        if (escaped) {
+            return '{';
+        }
         if (lineBreak) {
             const out = open ? `${RESET}\n` : '\n';
             open = false;
@@ -118,23 +123,39 @@ export function renderColors(str) {
  * Strip every color/style token out of a string, leaving plain text -
  * for contexts that don't render color but also shouldn't choke on it
  * (e.g. a character name typed with color codes in it, see game.js).
- * A {/ line break becomes a plain newline. Never throws; a string with no
- * tokens is returned unchanged.
+ * A {/ line break becomes a plain newline, and "{{" a "{". Never throws; a
+ * string with no tokens is returned unchanged.
  * @param {string} str
  * @returns {string}
  */
 export function stripColors(str) {
-    return str.replace(TOKEN_RE, (_match, _cubeDigits, _letter, lineBreak) => (lineBreak ? '\n' : ''));
+    return str.replace(TOKEN_RE, (_match, _cubeDigits, _letter, lineBreak, escaped) => {
+        if (escaped) {
+            return '{';
+        }
+        return lineBreak ? '\n' : '';
+    });
 }
 
 /**
  * Every {/ line break in a string made a space: for typed text that
- * mustn't break lines (see registerCommand's lineBreaks).
+ * mustn't break lines (see registerCommand's lineBreaks). An escaped
+ * "{{/" is left as it is.
  * @param {string} str
  * @returns {string}
  */
 export function lineBreaksToSpaces(str) {
-    return str.replace(LINE_BREAK_RE, ' ');
+    return str.replace(TOKEN_RE, (match, _cubeDigits, _letter, lineBreak) => (lineBreak ? ' ' : match));
+}
+
+/**
+ * Text that shows its codes instead of using them: every "{" doubled, so
+ * a builder sees the {/ and {R they typed.
+ * @param {string} str
+ * @returns {string}
+ */
+export function escapeColors(str) {
+    return str.replace(/\{/g, '{{');
 }
 
 /**

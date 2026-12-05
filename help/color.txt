@@ -4,7 +4,8 @@ commands: color
 color [on|off]
 Turn color in messages on or off. On its own, switches it.
 
-Color codes start with {: a letter (R G Y B M C W K, lowercase for a
-darker shade, U to underline, X to stop), or three digits 0-5 for red,
-green and blue ({500 is red). {/ starts a new line, in a tell or
-anything you build; in what you say or do, it's just a space.
+Color codes start with {{: a letter ({{R {{G {{Y {{B {{M {{C {{W {{K, lowercase
+for a darker shade, {{U to underline, {{X to stop), or three digits 0-5 for
+red, green and blue ({{500 is red). {{/ starts a new line, in a tell or
+anything you build; in what you say or do, it's just a space. {{{{ shows
+a {{ itself.
