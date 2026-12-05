@@ -20,7 +20,7 @@ import {
 import { setHigherTier } from '../modules/npcs/switchboard.js';
 import { renderBrainContext } from '../modules/npcs/brainContext.js';
 import { reset as resetScheduler } from '../modules/scheduler.js';
-import { makeCharacter, lastMessage } from './helpers.js';
+import { makeCharacter, lastMessage, nextAnswer, npcReply } from './helpers.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hearsay-'));
 enableRecognition({ charactersDir: path.join(tmp, 'characters') }); // NPCs see strangers by short description
@@ -48,31 +48,28 @@ function setUp(template = BARTENDER) {
     return { world, saloon, bartender, dog, alice, baeron };
 }
 
-const reply = (result) => result.split('\n').slice(1).join('\n');
-
 // sayto: the room hears it, the target is "you", an NPC that keeps
 // hearsay nods and remembers
 {
     const { world, bartender, alice, baeron } = setUp();
     assert.equal(
         sayto(world, ['bartender', 'the', 'stage', 'is', 'running', 'late'], alice),
-        'You say to a mustachioed bartender, "The stage is running late."\nA mustachioed bartender nods.',
+        'You say to a mustachioed bartender, "The stage is running late."',
     );
-    assert.equal(
-        lastMessage(baeron),
-        'A bearded man says to a mustachioed bartender, "The stage is running late."\nA mustachioed bartender nods.',
-    );
+    assert.equal(lastMessage(baeron), 'A bearded man says to a mustachioed bartender, "The stage is running late."');
+    await nextAnswer();
+    assert.equal(lastMessage(baeron), 'A mustachioed bartender nods.');
     assert.equal(bartender.knowledge.heard.length, 1);
     assert.equal(bartender.knowledge.heard[0].by.seenAs, 'a bearded man');
     assert.equal(bartender.knowledgeDirty, true);
 
     assert.equal(
-        reply(ask(world, ['bartender', 'about', 'the', 'stage?'], baeron)),
+        await npcReply(ask, world, ['bartender', 'about', 'the', 'stage?'], baeron),
         `A mustachioed bartender says, "A bearded man told me just now: 'The stage is running late.'"`,
     );
-    assert.match(reply(ask(world, ['bartender', 'about', 'stage'], alice)), /"You told me just now:/);
+    assert.match(await npcReply(ask, world, ['bartender', 'about', 'stage'], alice), /"You told me just now:/);
     assert.match(
-        reply(ask(world, ['bartender', 'about', 'the', 'stage', 'robbery'], baeron)),
+        await npcReply(ask, world, ['bartender', 'about', 'the', 'stage', 'robbery'], baeron),
         /doesn't seem to know anything about that/,
         'every word has to be in what was said',
     );
@@ -91,6 +88,8 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
 {
     const { world, dog, alice } = setUp();
     assert.equal(sayto(world, ['dog', 'good', 'boy'], alice), 'You say to a yellow dog, "Good boy."');
+    await nextAnswer();
+    assert.ok(!alice.socket.messages.some((m) => m.includes('yellow dog')), 'no reaction');
     assert.deepEqual(dog.knowledge.heard, []);
 }
 
@@ -102,17 +101,20 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
         toldReply: { emote: 'grunts.', says: "I'll keep it in mind." },
     });
     assert.equal(
-        reply(sayto(world, ['bartender', 'the', 'stage', 'is', 'late'], alice)),
+        await npcReply(sayto, world, ['bartender', 'the', 'stage', 'is', 'late'], alice),
         `A mustachioed bartender grunts.\nA mustachioed bartender says, "I'll keep it in mind."`,
     );
     // Told something that mentions a topic, it answers from the topic, as
     // if asked
     assert.equal(
-        reply(sayto(world, ['bartender', 'whiskey', 'prices', 'went', 'up'], alice)),
+        await npcReply(sayto, world, ['bartender', 'whiskey', 'prices', 'went', 'up'], alice),
         'A mustachioed bartender says, "Only whiskey in town."',
     );
-    assert.match(reply(ask(world, ['bartender', 'whiskey'], baeron)), /Only whiskey in town/);
-    assert.match(reply(ask(world, ['bartender', 'whiskey', 'prices'], baeron)), /told me just now: 'Whiskey prices/);
+    assert.match(await npcReply(ask, world, ['bartender', 'whiskey'], baeron), /Only whiskey in town/);
+    assert.match(
+        await npcReply(ask, world, ['bartender', 'whiskey', 'prices'], baeron),
+        /told me just now: 'Whiskey prices/,
+    );
     assert.equal(bartender.knowledge.heard.length, 2);
 }
 
@@ -208,7 +210,7 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
             'You say to a mustachioed bartender, "I found a brass key."',
             'the answer comes later',
         );
-        await new Promise(setImmediate);
+        await nextAnswer();
         assert.equal(lastMessage(alice), 'A mustachioed bartender says, "Brass, you say? Might be mine."');
         assert.equal(requests[0].fallback.says, 'Lost one.');
         assert.equal(requests[0].context.kind, 'say');
@@ -222,7 +224,7 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
         );
 
         sayto(world, ['bartender', 'nice', 'weather'], alice);
-        await new Promise(setImmediate);
+        await nextAnswer();
         assert.equal(requests[1].fallback.emote, 'nods.', 'no topic: the escalating toldReply');
     } finally {
         setHigherTier(null);

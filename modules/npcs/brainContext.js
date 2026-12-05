@@ -74,11 +74,16 @@ function relationship(npc, key) {
 /**
  * The NPC's situation, as data.
  * @param {import("../Npc.js").Npc} npc
- * @param {{ asker?: object, room?: object, time?: object, now?: number }} [context] -
+ * @param {{ asker?: object, room?: object, time?: object, now?: number, talkUpTo?: number }} [context] -
  *   time: the game clock's ({ hour, phase }); now: game minutes. Both
- *   default to the present.
+ *   default to the present. talkUpTo: where the conversation stood when
+ *   the question was asked (conversation.js's talkMark), if it was asked
+ *   a while ago.
  */
-export function brainContext(npc, { asker = null, room = null, time = getGameTime(), now = gameMinutes() } = {}) {
+export function brainContext(
+    npc,
+    { asker = null, room = null, time = getGameTime(), now = gameMinutes(), talkUpTo = Infinity } = {},
+) {
     const shareContext = { npc, asker, room, time };
     const recent = (at) => now - at <= MEMORY_MINUTES;
     const knowledge = npc.knowledge ?? { sightings: {}, heard: [] };
@@ -145,18 +150,24 @@ export function brainContext(npc, { asker = null, room = null, time = getGameTim
         line.by
             ? line.by.key !== null && line.by.key === askerKey && (line.toNpc || !line.to)
             : line.to?.key === askerKey;
-    const talk = recentTalk(npc, now).filter((line) => {
-        if (!npc.discretion || withAsker(line)) {
-            return true;
-        }
-        // A voice it couldn't place: it can't tell whose exchange that was,
-        // so it's left out, but it isn't something it's keeping back.
-        if (line.by?.key === null) {
+    // As it stood when the question was asked (talkUpTo, see
+    // conversation.js's talkMark), plus the NPC's own answers since: it
+    // answers in turn, so it may have answered someone else meanwhile.
+    const beforeQuestion = (line) => !(line.seq > talkUpTo) || line.by === null;
+    const talk = recentTalk(npc, now)
+        .filter(beforeQuestion)
+        .filter((line) => {
+            if (!npc.discretion || withAsker(line)) {
+                return true;
+            }
+            // A voice it couldn't place: it can't tell whose exchange that was,
+            // so it's left out, but it isn't something it's keeping back.
+            if (line.by?.key === null) {
+                return false;
+            }
+            withheld += 1;
             return false;
-        }
-        withheld += 1;
-        return false;
-    });
+        });
     const conversation = talk.map((line) => ({
         by: line.by?.seenAs ?? null,
         byAsker: Boolean(line.by?.key && line.by.key === askerKey),

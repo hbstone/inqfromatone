@@ -9,12 +9,13 @@ import {
     NOT_YET,
     notYet,
     setHigherTier,
+    thinking,
 } from '../modules/npcs/switchboard.js';
+import { MAX_WAITING } from '../modules/npcs/answerQueue.js';
 import { advance, reset as resetScheduler } from '../modules/scheduler.js';
 import { World } from '../modules/World.js';
 import { ask } from '../modules/commands/ask.js';
-import { stripColors } from '../modules/color.js';
-import { makeCharacter, lastMessage } from './helpers.js';
+import { makeCharacter, lastMessage, nextAnswer } from './helpers.js';
 
 const NIGHT = { hour: 22, phase: 'night' };
 const DAY = { hour: 12, phase: 'day' };
@@ -83,7 +84,8 @@ const PROSPECTOR = {
         const alice = makeCharacter('Alice');
         const reply = answerFor(npc, 'the key', { asker: alice, time: DAY });
         assert.ok(reply.pending, 'answered later');
-        const better = await reply.pending;
+        assert.equal(requests.length, 0, 'not asked until the NPC gets to it');
+        const better = await reply.pending();
         assert.equal(better.says, 'A brass one. Opened the old chapel, I reckon.');
         assert.deepEqual(
             better.higherTier.drewOn,
@@ -93,7 +95,7 @@ const PROSPECTOR = {
         assert.equal(requests[0].npc, npc);
         assert.equal(requests[0].fallback.says, 'Lost a key once.');
         assert.equal(requests[0].context.asker, alice);
-        const fellBack = await answerFor(npc, 'key to the door', { time: DAY }).pending;
+        const fellBack = await answerFor(npc, 'key to the door', { time: DAY }).pending();
         assert.equal(fellBack.says, 'Lost a key once.');
         assert.equal(fellBack.higherTier, undefined, "the fallback isn't marked");
         assert.equal(answerFor(npc, 'whiskey', { time: NIGHT }).says, 'Just the one.');
@@ -125,19 +127,18 @@ const PROSPECTOR = {
     try {
         for (const higherTier of tries) {
             setHigherTier(higherTier);
-            assert.equal((await answerFor(npc, 'key', { time: DAY }).pending).says, 'Lost a key once.');
+            assert.equal((await answerFor(npc, 'key', { time: DAY }).pending()).says, 'Lost a key once.');
         }
         setHigherTier(() => ({ says: 'Brass.', escalate: true, extra: 1 }));
-        const brass = await answerFor(npc, 'key', { time: DAY }).pending;
+        const brass = await answerFor(npc, 'key', { time: DAY }).pending();
         assert.deepEqual(Object.keys(brass).sort(), ['higherTier', 'says']);
         assert.equal(brass.says, 'Brass.');
 
         resetScheduler();
         setHigherTier(() => new Promise(() => {})); // never answers
-        const reply = answerFor(npc, 'key', { time: DAY });
+        const reply = answerFor(npc, 'key', { time: DAY }).pending();
         advance(ESCALATION_TIMEOUT_MS);
-        assert.equal((await reply.pending).says, 'Lost a key once.');
-        assert.equal(npc.escalating, false, 'free to be asked again');
+        assert.equal((await reply).says, 'Lost a key once.');
     } finally {
         console.error = errors;
         console.warn = warn;
@@ -146,31 +147,12 @@ const PROSPECTOR = {
     }
 }
 
-// One question at a time: asked again while still thinking, the NPC says
-// so straight away (its "thinking", else DEFAULT_THINKING), rather than
-// giving its scripted line
+// Its pause: its "thinking", else DEFAULT_THINKING, marked so the asker is
+// told to try again
 {
-    const npc = new Npc(PROSPECTOR, 'test/town/saloon');
-    let answer;
-    setHigherTier(() => new Promise((resolve) => (answer = resolve)));
-    try {
-        const first = answerFor(npc, 'key', { time: DAY });
-        assert.deepEqual(
-            answerFor(npc, 'key', { time: DAY }),
-            { ...DEFAULT_THINKING, retry: { inMs: null } },
-            'how long the other answer takes, nobody knows',
-        );
-        answer({ says: 'Brass.' });
-        assert.equal((await first.pending).says, 'Brass.');
-        assert.ok(answerFor(npc, 'key', { time: DAY }).pending, 'asked again once it answered');
-
-        const ponderer = new Npc({ ...PROSPECTOR, thinking: { emote: 'squints at the ceiling.' } }, 'x');
-        answerFor(ponderer, 'key', { time: DAY });
-        assert.equal(answerFor(ponderer, 'key', { time: DAY }).emote, 'squints at the ceiling.');
-    } finally {
-        setHigherTier(null);
-        resetScheduler();
-    }
+    assert.deepEqual(thinking(new Npc(PROSPECTOR, 'x')), { ...DEFAULT_THINKING, retry: { inMs: null } });
+    const ponderer = new Npc({ ...PROSPECTOR, thinking: { emote: 'squints at the ceiling.' } }, 'x');
+    assert.deepEqual(thinking(ponderer, 500), { emote: 'squints at the ceiling.', retry: { inMs: 500 } });
 }
 
 // "Not yet" from the higher tier (the asker has to wait a moment): the NPC
@@ -179,13 +161,12 @@ const PROSPECTOR = {
     const npc = new Npc(PROSPECTOR, 'test/town/saloon');
     setHigherTier(() => NOT_YET);
     try {
-        const reply = await answerFor(npc, 'key', { time: DAY }).pending;
+        const reply = await answerFor(npc, 'key', { time: DAY }).pending();
         assert.deepEqual(reply, { ...DEFAULT_THINKING, retry: { inMs: null } });
         assert.equal(reply.higherTier, undefined);
-        assert.equal(npc.escalating, false);
 
         setHigherTier(() => notYet(4200));
-        assert.deepEqual((await answerFor(npc, 'key', { time: DAY }).pending).retry, { inMs: 4200 });
+        assert.deepEqual((await answerFor(npc, 'key', { time: DAY }).pending()).retry, { inMs: 4200 });
     } finally {
         setHigherTier(null);
         resetScheduler();
@@ -209,8 +190,8 @@ const PROSPECTOR = {
     assert.match(retryNote(900), /in 1 second\./);
 }
 
-// Through ask: busy with someone else's question, the NPC pauses for the
-// room, and the asker gets the note
+// Through ask: questions wait their turn, but past MAX_WAITING the NPC
+// pauses for the room, and the asker gets the note
 {
     const world = new World();
     world.addRoom('Saloon', 'A saloon.', 'test/town/saloon');
@@ -223,10 +204,17 @@ const PROSPECTOR = {
     }
     setHigherTier(() => new Promise(() => {})); // still thinking about Alice's
     try {
-        ask(world, ['prospector', 'about', 'key'], alice);
-        const result = ask(world, ['prospector', 'about', 'key'], bob);
-        assert.match(stripColors(result), /pauses, thinking it over\.\n\(OOC: .* Try again in a few seconds\.\)$/);
-        assert.doesNotMatch(lastMessage(alice), /OOC/, "Alice sees the pause, not Bob's note");
+        for (let i = 0; i < MAX_WAITING; i++) {
+            ask(world, ['prospector', 'about', 'key'], alice);
+        }
+        ask(world, ['prospector', 'about', 'key'], bob);
+        await nextAnswer();
+        const ansi = /\x1B\[[0-9;]*m/g; // eslint-disable-line no-control-regex
+        assert.match(
+            lastMessage(bob).replace(ansi, ''),
+            /pauses, thinking it over\.\n\(OOC: .* Try again in a few seconds\.\)$/,
+        );
+        assert.equal(lastMessage(alice), 'A red-nosed prospector pauses, thinking it over.', "not Bob's note");
     } finally {
         setHigherTier(null);
         resetScheduler();

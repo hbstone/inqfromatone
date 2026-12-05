@@ -20,7 +20,7 @@ import { adjustSentiment } from '../modules/npcs/relationships.js';
 import { gameMinutes } from '../modules/gameClock.js';
 import { setHigherTier } from '../modules/npcs/switchboard.js';
 import { reset as resetScheduler } from '../modules/scheduler.js';
-import { makeCharacter, lastMessage } from './helpers.js';
+import { makeCharacter, lastMessage, nextAnswer } from './helpers.js';
 
 listenToConversations();
 
@@ -56,7 +56,9 @@ const view = (npc, asker, room) => brainContext(npc, { asker, room, time: TIME, 
     say(world, ['Morning', 'all.'], bob);
     emote(world, ['holds', 'up', 'a', 'brass', 'key.'], alice);
     sayto(world, ['keeper', 'Nice', 'rake.'], alice);
+    await nextAnswer();
     ask(world, ['keeper', 'about', 'the', 'weather'], bob);
+    await nextAnswer();
 
     assert.deepEqual(
         recentTalk(keeper).map(({ kind, by, to, text, says }) => [kind, by?.seenAs ?? 'self', to?.seenAs, text, says]),
@@ -184,13 +186,39 @@ const PEARLS = ['clutches', 'her', 'pearls.', '"Well,', 'I', 'never!"'];
     });
     try {
         sayto(world, ['keeper', 'Is', 'that', 'rake', 'old?'], alice);
-        await new Promise(setImmediate);
+        await nextAnswer();
         assert.equal(requests.length, 1, 'a topic mentioned in passing still goes up');
         assert.equal(requests[0].fallback.says, 'Had her for years.', 'with the topic as the usual answer');
         assert.match(lastMessage(alice), /Had her longer than my teeth/);
 
-        assert.match(ask(world, ['keeper', 'about', 'the', 'rake'], alice), /Had her for years\./);
+        ask(world, ['keeper', 'about', 'the', 'rake'], alice);
+        await nextAnswer();
+        assert.match(lastMessage(alice), /Had her for years\./);
         assert.equal(requests.length, 1, 'ask answers the unescalated topic as written');
+    } finally {
+        setHigherTier(null);
+        resetScheduler();
+    }
+}
+
+// A higher tier answering in turn works from the conversation as it stood
+// when it was asked, plus the NPC's own answers since: not the question
+// itself, nor anything asked after it
+{
+    const { world, alice, bob } = setUp();
+    const views = [];
+    setHigherTier(({ asked, view }) => {
+        views.push(view.conversation.map((line) => line.text ?? line.says));
+        return { says: `About ${asked}: yes.` };
+    });
+    try {
+        say(world, ['Morning.'], bob);
+        sayto(world, ['keeper', 'First', 'thing.'], alice);
+        sayto(world, ['keeper', 'Second', 'thing.'], bob);
+        await nextAnswer();
+        await nextAnswer();
+        assert.deepEqual(views, [['Morning.'], ['Morning.', 'First thing.', 'About First thing.: yes.']]);
+        assert.equal(lastMessage(bob), 'An old groundskeeper says, "About Second thing.: yes."');
     } finally {
         setHigherTier(null);
         resetScheduler();

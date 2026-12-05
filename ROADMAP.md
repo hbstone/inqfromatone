@@ -221,14 +221,6 @@ staff-only verbs exist.)
 - Currency, then bribes and purchases as NPC sentiment; intimidation as a
   check; investigator-type roles as conditions.
 - A prompt players can customize (hp, room, time of day, statuses).
-- A short wait before every NPC answer, like a person's: no sooner than
-  about 1-2.5 seconds (a little random) after the question, so a scripted
-  answer waits and an AI one that took longer doesn't wait more. Today
-  timing gives the AI tier away (instant means scripted), including when
-  it declines fast (over budget, cooling down). All NPC answers (topics,
-  sightings, hearsay, refusals, the nod after `sayto`); the question still
-  shows at once. Several questions in a row should be answered in order,
-  likely a short queue per NPC instead of today's fallback while busy.
 
 Realistically, for solo/part-time work, Phases 1-4 are the bulk of the
 calendar time and determine whether Phases 5-6 are pleasant or painful. Avoid

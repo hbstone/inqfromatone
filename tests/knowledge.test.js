@@ -20,7 +20,7 @@ import {
     watchForSightings,
     MEMORY_MINUTES,
 } from '../modules/npcs/knowledge.js';
-import { makeCharacter, lastMessage } from './helpers.js';
+import { makeCharacter, lastMessage, npcReply } from './helpers.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'knowledge-'));
 enableRecognition({ charactersDir: path.join(tmp, 'characters') }); // NPCs see strangers by short description
@@ -55,7 +55,7 @@ function setUp() {
     return { world, saloon, street, bartender, dog, alice, baeron };
 }
 
-const reply = (result) => result.split('\n').slice(1).join('\n');
+const reply = (world, args, asker) => npcReply(ask, world, args, asker);
 
 // Walking in and out is noticed, with directions, by NPCs that notice
 // people; the asker names them by how they look
@@ -68,18 +68,18 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
     assert.deepEqual(dog.knowledge.sightings, {}, 'the dog has no "sightings"');
 
     assert.equal(
-        reply(ask(world, ['bartender', 'about', 'the', 'bearded', 'man'], baeron)),
+        await reply(world, ['bartender', 'about', 'the', 'bearded', 'man'], baeron),
         'A mustachioed bartender nods across the room.\nA mustachioed bartender says, "A bearded man? Right there."',
     );
 
     movePlayer(world, alice, saloon, 'south', 'north');
     assert.equal(
-        reply(ask(world, ['bartender', 'about', 'the', 'bearded', 'man?'], baeron)),
+        await reply(world, ['bartender', 'about', 'the', 'bearded', 'man?'], baeron),
         'A mustachioed bartender says, "A bearded man? Came in from the south just now, headed south."',
     );
-    assert.match(reply(ask(world, ['bartender', 'about', 'bearded'], baeron)), /A bearded man\?/, 'one word will do');
+    assert.match(await reply(world, ['bartender', 'about', 'bearded'], baeron), /A bearded man\?/, 'one word will do');
     assert.match(
-        reply(ask(world, ['bartender', 'about', 'the', 'bearded', 'woman'], baeron)),
+        await reply(world, ['bartender', 'about', 'the', 'bearded', 'woman'], baeron),
         /doesn't seem to know anything about that/,
         'every word has to fit',
     );
@@ -90,7 +90,7 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
     const { world, street, bartender, alice, baeron } = setUp();
     movePlayer(world, alice, street, 'north', 'south');
     baeron.memories = { alice: { name: 'Ally', knewAs: 'a bearded man', notes: [] } };
-    assert.match(reply(ask(world, ['bartender', 'about', 'ally'], baeron)), /A bearded man\? Right there/);
+    assert.match(await reply(world, ['bartender', 'about', 'ally'], baeron), /A bearded man\? Right there/);
     assert.equal(recallSighting(bartender, 'ally', null), null, "someone who hasn't named her can't use the name");
 }
 
@@ -100,7 +100,7 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
     movePlayer(world, alice, street, 'north', 'south');
     emit('characterLeaving', { character: alice, room: saloon, world });
     saloon.removeCharacter(alice);
-    assert.match(reply(ask(world, ['bartender', 'about', 'bearded', 'man'], baeron)), /Haven't seen them since\./);
+    assert.match(await reply(world, ['bartender', 'about', 'bearded', 'man'], baeron), /Haven't seen them since\./);
 }
 
 // An NPC walking in notices who's already there; walking out, it last saw
@@ -144,9 +144,9 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
     alice.shortDesc = 'a whiskey-soaked drifter';
     movePlayer(world, alice, street, 'north', 'south');
     movePlayer(world, alice, saloon, 'south', 'north');
-    assert.match(reply(ask(world, ['bartender', 'about', 'whiskey'], baeron)), /Only whiskey in town/);
+    assert.match(await reply(world, ['bartender', 'about', 'whiskey'], baeron), /Only whiskey in town/);
     assert.match(
-        reply(ask(world, ['bartender', 'about', 'the', 'whiskey-soaked', 'drifter'], baeron)),
+        await reply(world, ['bartender', 'about', 'the', 'whiskey-soaked', 'drifter'], baeron),
         /A whiskey-soaked drifter\? Came in from the south/,
     );
 }
@@ -206,18 +206,18 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
     assert.equal(bartender.knowledge.sightings['pc:alice'].seenAs, 'a lanky adolescent');
     assert.equal(bartender.knowledge.sightings['pc:alice'].arrivedFrom, 'south', 'arrival kept');
     assert.equal(
-        reply(ask(world, ['bartender', 'about', 'the', 'wiry', 'lad'], baeron)),
+        await reply(world, ['bartender', 'about', 'the', 'wiry', 'lad'], baeron),
         'A mustachioed bartender nods across the room.\n' +
             'A mustachioed bartender says, "A wiry lad? Looks more like a lanky adolescent now. Right there."',
     );
     assert.match(
-        reply(ask(world, ['bartender', 'about', 'lanky', 'adolescent'], baeron)),
+        await reply(world, ['bartender', 'about', 'lanky', 'adolescent'], baeron),
         /"A lanky adolescent\? Right there\."/,
     );
 
     movePlayer(world, alice, saloon, 'south', 'north');
     assert.match(
-        reply(ask(world, ['bartender', 'about', 'wiry', 'lad'], baeron)),
+        await reply(world, ['bartender', 'about', 'wiry', 'lad'], baeron),
         /"A wiry lad\? Looks more like a lanky adolescent now\. Came in from the south just now, headed south\."/,
     );
 }
@@ -231,17 +231,17 @@ const reply = (result) => result.split('\n').slice(1).join('\n');
     movePlayer(world, alice, saloon, 'south', 'north');
     shortdesc(world, ['a', 'lanky', 'adolescent'], alice); // out on the street, unseen
     assert.match(
-        reply(ask(world, ['bartender', 'about', 'wiry', 'lad'], baeron)),
+        await reply(world, ['bartender', 'about', 'wiry', 'lad'], baeron),
         /"A wiry lad\? Came in from the south/,
     );
-    assert.match(reply(ask(world, ['bartender', 'about', 'lanky', 'adolescent'], baeron)), /doesn't seem to know/);
+    assert.match(await reply(world, ['bartender', 'about', 'lanky', 'adolescent'], baeron), /doesn't seem to know/);
 
     movePlayer(world, alice, street, 'north', 'south');
     assert.deepEqual(
         bartender.knowledge.sightings['pc:alice'].earlierLooks.map((look) => look.seenAs),
         ['a wiry lad'],
     );
-    assert.match(reply(ask(world, ['bartender', 'about', 'lanky', 'adolescent'], baeron)), /Right there/);
+    assert.match(await reply(world, ['bartender', 'about', 'lanky', 'adolescent'], baeron), /Right there/);
 }
 
 // Someone the NPC hadn't noted yet (logged in right there) still has their

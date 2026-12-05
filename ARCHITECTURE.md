@@ -918,11 +918,11 @@ certain items).
   anything said to it, or with none, a plain "accepts a sealed letter."
   Topics aren't looked up: nothing was said.
 - **The reaction goes with the give.** Whoever missed a quiet give
-  misses the reaction too, scripted or a higher tier's a moment later (a
-  thank-you would give it away), and so do NPCs following the
+  misses the reaction too, which comes a moment later like any answer
+  (a thank-you would give it away), and so do NPCs following the
   conversation. Someone who missed it only because they can't see still
   hears it. For anyone who caught the giver sneaking, the "trying to avoid
-  notice" note stays on the give, before the reaction.
+  notice" note is on the give.
 - **Saved** (`modules/npcs/belongings.js`), once what it carries has
   changed from what it was loaded with, as
   `saves/<game>/npcs/<id>.items.json` beside its knowledge. From then on
@@ -1036,9 +1036,23 @@ with `say`. An NPC answers from topics written in its content
   tonight?" matches `card game`; "townsfolk" doesn't match `town`). The
   first matching topic wins, so specific topics go before broad ones.
 - **Answers** are an emote, a spoken line, or both (emote first), shown to
-  the asker and the room together with the question, each from their own
-  view (see "Naming"). No match: the NPC's `unknownTopic`, else "doesn't
-  seem to know anything about that."
+  the asker and the room each from their own view (see "Naming"). No
+  match: the NPC's `unknownTopic`, else "doesn't seem to know anything
+  about that."
+- **In turn, a moment later** (`modules/npcs/answerQueue.js`). The
+  question shows at once, the answer 1-2.5 seconds (a little random)
+  after the NPC turns to it. Every NPC answer works this way: topics,
+  sightings, hearsay, refusals, the nod after `sayto`, the reaction to
+  `give`. An instant answer would give the scripted tier away, since a
+  higher tier's takes seconds; one that took longer than the moment
+  shows as soon as it's ready, with no extra wait. Each NPC answers one
+  thing at a time, in the order asked, so several questions in a row get
+  their answers in order, each with its own moment. At most
+  `MAX_WAITING` (3) wait at once, counting the one being answered; past
+  that the NPC pauses to think (see "Switchboard"), and the asker is told
+  to try again. A question whose asker or NPC has left by its turn is
+  skipped before any work is done, so a higher tier isn't asked for
+  nobody.
 - **Routine posts** can give their own `topics`/`unknownTopic`, which
   replace the NPC's while they're at that post, the same way a post's
   behaviors do. The groundskeeper asleep in the storeroom only snores.
@@ -1144,8 +1158,8 @@ A mustachioed bartender says, "A bearded man told me a little while ago: 'The st
   the groundskeeper's "you" topic. `ask` still answers topics as written. At a routine post with its own
   dialogue, the post's topics, and its `unknownTopic` instead of the
   `toldReply`: the sleeping groundskeeper snores on. An NPC that can't
-  hear doesn't react. A higher tier's answer arrives a moment later, as
-  for `ask` (`answerNowOrLater`, shared by both), is told it was said
+  hear doesn't react. The answer arrives a moment later, as for `ask`
+  (`answerInTurn`, shared by both); a higher tier is told it was said
   ("They say to you: ..."), and is remembered as said.
 - **Recall:** every word of the question has to be in what was said; the
   latest such thing wins. It's quoted with who said it, as the NPC saw
@@ -1413,23 +1427,28 @@ line, and its own lines are the fallback.
   this asker (see "Brain context" below). It returns an answer, or null
   to fall back: over budget, unavailable, nothing to add. So an escalated
   question always gets an answer.
-- **Answered later.** A higher tier can take seconds, so an escalated
-  question routes to `{ pending }`, a promise of the answer. `ask` shows
-  the question at once and the answer when it settles, if the asker and
-  NPC are both still in the room (otherwise it's dropped). The promise
-  never rejects: a throw, a rejection, a reply that isn't a says/emote
-  answer, or no reply within `ESCALATION_TIMEOUT_MS` (10s) all give the
-  fallback. Only `says`, `emote` and an `action` (see "NPC actions") come
-  through from the higher tier, marked `higherTier: { drewOn }` so `ask`
-  can have the NPC remember saying it (see "Knowledge: what it said"); the
-  fallback isn't marked.
-- **One question at a time per NPC.** Asked again while it's still
-  thinking, it says so straight away, which also keeps a player spamming
-  `ask` from stacking up calls.
+- **Answered in turn.** A higher tier can take seconds, so an escalated
+  question routes to `{ pending }`, a function that asks the tier and
+  returns a promise of the answer. It's called when the NPC gets to the
+  question in its queue (see "Dialogue": one at a time, in order), so the
+  tier sees the NPC's answers to anything asked before, and a question
+  nobody is left to hear is never sent. The conversation it's shown (see
+  "Brain context") is as it stood when the question was asked
+  (`conversation.js`'s `talkMark`), plus the NPC's own answers since: not
+  the question itself, nor anything asked after it. The promise never
+  rejects: a throw, a rejection, a reply that isn't a says/emote answer,
+  or no reply within `ESCALATION_TIMEOUT_MS` (10s, from when the tier is
+  asked) all give the fallback. Only `says`, `emote` and an `action` (see
+  "NPC actions") come through from the higher tier, marked
+  `higherTier: { drewOn }` so the NPC remembers saying it once it's shown
+  (see "Knowledge: what it said"); the fallback isn't marked.
+- **A short queue.** A player spamming `ask` can stack up at most
+  `MAX_WAITING` questions, and the Claude tier's per-player wait still
+  applies to each, so the calls stay few.
 - **"Not yet" isn't "don't know".** A tier can return `NOT_YET`, or
   `notYet(ms)` when it knows how long: it would answer, just not this
-  moment (the Claude tier's per-player wait). Then, and while the NPC is
-  busy with another question, it shows its content's `thinking` (an emote
+  moment (the Claude tier's per-player wait). Then, and when too many
+  questions are waiting already, it shows its content's `thinking` (an emote
   and/or line, checked like `toldReply`), else `DEFAULT_THINKING` ("pauses,
   thinking it over.", no voice of its own). Its scripted line
   mid-conversation read like forgetting. It isn't remembered as something
@@ -1438,10 +1457,8 @@ line, and its own lines are the fallback.
   the answer will come by itself. The pause is marked `retry: { inMs }`,
   and `answerLines` adds, for the asker only, a dark cyan out-of-character
   note: "(OOC: they can't answer that just yet. Try again in 12
-  seconds.)". The seconds are exact for the per-player wait; busy with
-  someone else's question, nobody knows, so "in a few seconds". A queue
-  per NPC (ROADMAP's "not yet scheduled") would make the busy case
-  unnecessary.
+  seconds.)". The seconds are exact for the per-player wait; with a full
+  queue, nobody knows, so "in a few seconds".
 - **The roadmap's other triggers** are conditions on the same topic: who's
   asking (a pack's `askerTagged`, say) or quest state go in its `when`.
 - **What's routed:** scripted topics. Sightings and hearsay answer from
