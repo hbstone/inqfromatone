@@ -8,8 +8,11 @@
 //                                  exits and build status
 //   room name <text>
 //   room desc <text>               {/ starts a new paragraph
-//   room exit <direction> <room>   one way; <room> as content writes it
-//   room exit <direction> none
+//   room exit <direction> <room>   sets only this room's exit, not the
+//                                  way back; <room> is named like an
+//                                  exit in rooms.json (key, zone/key or
+//                                  pack/zone/key)
+//   room exit <direction> none     removes this room's exit that way
 //   build                          what's waiting to be exported
 //   build undo                     your latest edit
 //   build export                   into the packs' rooms.json files
