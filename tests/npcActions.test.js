@@ -12,7 +12,7 @@ import { brainContext, renderBrainContext } from '../modules/npcs/brainContext.j
 import { createClaudeTier } from '../modules/npcs/claudeTier.js';
 import { setHigherTier } from '../modules/npcs/switchboard.js';
 import { reset as resetScheduler } from '../modules/scheduler.js';
-import { makeCharacter, lastMessage } from './helpers.js';
+import { makeCharacter, lastMessage, nextAnswer } from './helpers.js';
 
 const KEEPER = {
     id: 'test/grounds/keeper',
@@ -175,7 +175,7 @@ const names = (items) => items.map((i) => i.name);
     setHigherTier(() => next);
     try {
         ask(world, ['keeper', 'about', 'a', 'pen'], alice);
-        await new Promise(setImmediate);
+        await nextAnswer();
         const messages = alice.socket.messages.map((m) => m.trim());
         assert.deepEqual(messages.slice(-2), [
             'An old groundskeeper says, "Here. Take the pen."',
@@ -192,7 +192,7 @@ const names = (items) => items.map((i) => i.name);
         const carol = makeCharacter('Carol');
         world.getRoomById(keeper.roomId).addCharacter(carol);
         ask(world, ['keeper', 'about', 'the', 'key'], carol);
-        await new Promise(setImmediate);
+        await nextAnswer();
         assert.deepEqual(names(keeper.inventory), ['a brass key'], 'drop is not one of its actions');
     } finally {
         setHigherTier(null);

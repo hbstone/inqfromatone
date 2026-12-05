@@ -29,6 +29,19 @@ import { subjectKey } from './relationships.js';
 export const RECENT_MAX = 12;
 export const RECENT_MINUTES = 30;
 
+// Each line is numbered as it's noted, so a question can mark where the
+// conversation stood when it was asked (see talkMark).
+let lastSeq = 0;
+
+/**
+ * Where the conversation stands now: lines noted after this have a higher
+ * `seq`. A higher tier answering a question later works from what had been
+ * said when it was asked (plus the NPC's own answers since), not from the
+ * question itself or anything asked after it (see brainContext.js).
+ * @returns {number}
+ */
+export const talkMark = () => lastSeq;
+
 // Kinds that are seen rather than heard.
 const SEEN = new Set(['emote', 'give']);
 
@@ -108,6 +121,7 @@ export function noteSpeech(
             ...(answer?.emote ? { emote: answer.emote } : {}),
             ...(answer?.says ? { says: answer.says } : {}),
             at: now,
+            seq: ++lastSeq,
         };
         npc.recentTalk = [...recentTalk(npc, now), line].slice(-RECENT_MAX);
     }

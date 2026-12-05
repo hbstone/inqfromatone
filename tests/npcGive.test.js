@@ -18,7 +18,7 @@ import { keepsKnowledge } from '../modules/npcs/knowledge.js';
 import { listenToConversations, recentTalk } from '../modules/npcs/conversation.js';
 import { clearNoticeRule, registerNoticeRule } from '../modules/notice.js';
 import { reset as resetScheduler } from '../modules/scheduler.js';
-import { makeCharacter, lastMessage } from './helpers.js';
+import { makeCharacter, lastMessage, nextAnswer, npcReply } from './helpers.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'npc-give-'));
 
@@ -47,11 +47,14 @@ function setUp(template = CLERK) {
     assert.equal(clerk.inventory.length, 0);
 }
 
-// One that does takes it and nods; the room sees both, in one message
+// One that does takes it and, a moment later, nods; the room sees both
 {
     const { world, clerk, alice, bob } = setUp();
-    assert.equal(give(world, ['letter', 'to', 'clerk'], alice), 'You give a sealed letter to a clerk.\nA clerk nods.');
-    assert.equal(lastMessage(bob), 'Alice gives a sealed letter to a clerk.\nA clerk nods.');
+    assert.equal(give(world, ['letter', 'to', 'clerk'], alice), 'You give a sealed letter to a clerk.');
+    assert.equal(lastMessage(bob), 'Alice gives a sealed letter to a clerk.');
+    await nextAnswer();
+    assert.equal(lastMessage(alice), 'A clerk nods.');
+    assert.equal(lastMessage(bob), 'A clerk nods.');
     assert.deepEqual(
         clerk.inventory.map((i) => i.name),
         ['a sealed letter'],
@@ -63,8 +66,8 @@ function setUp(template = CLERK) {
 {
     const { world, alice } = setUp({ ...CLERK, givenReply: { emote: 'squints at it.', says: 'For me?' } });
     assert.equal(
-        give(world, ['letter', 'clerk'], alice),
-        'You give a sealed letter to a clerk.\nA clerk squints at it.\nA clerk says, "For me?"',
+        await npcReply(give, world, ['letter', 'clerk'], alice),
+        'A clerk squints at it.\nA clerk says, "For me?"',
     );
 }
 
@@ -72,6 +75,7 @@ function setUp(template = CLERK) {
 {
     const { world, clerk, alice, bob } = setUp({ ...CLERK, senses: { sight: false } });
     assert.equal(give(world, ['letter', 'clerk'], alice), 'You give a sealed letter to a clerk.');
+    await nextAnswer();
     assert.equal(lastMessage(bob), 'Alice gives a sealed letter to a clerk.');
     assert.equal(clerk.inventory.length, 1);
 }
@@ -83,7 +87,7 @@ function setUp(template = CLERK) {
         routine: [{ from: 0, roomId: 'test/town/office', unknownTopic: { emote: 'keeps stamping forms.' } }],
     };
     const { world, alice } = setUp(busy);
-    assert.match(give(world, ['letter', 'clerk'], alice), /\nA clerk keeps stamping forms\.$/);
+    assert.equal(await npcReply(give, world, ['letter', 'clerk'], alice), 'A clerk keeps stamping forms.');
 }
 
 // An escalating givenReply goes to the higher tier, told what it was given
@@ -100,7 +104,7 @@ function setUp(template = CLERK) {
     });
     try {
         assert.equal(give(world, ['letter', 'clerk'], alice), 'You give a sealed letter to a clerk.');
-        await new Promise(setImmediate);
+        await nextAnswer();
         assert.equal(lastMessage(alice), 'A clerk breaks the seal.\nA clerk says, "About time this came."');
         assert.equal(lastMessage(bob), 'A clerk breaks the seal.\nA clerk says, "About time this came."');
         const [request] = requests;
@@ -129,12 +133,12 @@ function setUp(template = CLERK) {
         routine: [{ from: 0, roomId: 'test/town/office', topics: [{ keywords: ['forms'], says: 'Busy.' }] }],
     };
     const { world, alice } = setUp(posted);
-    assert.match(give(world, ['letter', 'clerk'], alice), /\nA clerk accepts a sealed letter\.$/);
+    assert.equal(await npcReply(give, world, ['letter', 'clerk'], alice), 'A clerk accepts a sealed letter.');
 }
 
-// A sneaky give: whoever caught the giver at it gets the note on the give,
-// before the reaction; whoever missed it misses the reaction too, unless
-// they missed it only for not seeing
+// A sneaky give: whoever caught the giver at it gets the note on the give;
+// whoever missed it misses the reaction too, unless they missed it only
+// for not seeing
 {
     const { world, office, alice, bob } = setUp();
     const carol = makeCharacter('Carol');
@@ -150,12 +154,15 @@ function setUp(template = CLERK) {
         give(world, ['letter', 'clerk'], alice);
         assert.equal(
             lastMessage(bob),
-            'Alice gives a sealed letter to a clerk. They appear to be trying to avoid notice.\nA clerk nods.',
+            'Alice gives a sealed letter to a clerk. They appear to be trying to avoid notice.',
         );
-        assert.deepEqual(carol.socket.messages, [], 'missed the give, so missed the nod');
+        await nextAnswer();
+        assert.equal(lastMessage(bob), 'A clerk nods.');
         assert.equal(lastMessage(dana), 'A clerk nods.', "couldn't see it, but is told the reaction");
+        assert.ok(!carol.socket.messages.some((m) => m.includes('clerk')), 'missed the give, so missed the nod');
     } finally {
         clearNoticeRule();
+        resetScheduler();
     }
 }
 
@@ -180,10 +187,10 @@ function setUp(template = CLERK) {
     try {
         give(world, ['letter', 'clerk'], alice);
         carol.socket.messages = [];
-        await new Promise(setImmediate);
+        await nextAnswer();
         assert.equal(lastMessage(alice), 'A clerk says, "Thank you for the letter."');
         assert.equal(lastMessage(bob), 'A clerk says, "Thank you for the letter."');
-        assert.deepEqual(carol.socket.messages, []);
+        assert.ok(!carol.socket.messages.some((m) => m.includes('clerk')));
         assert.deepEqual(recentTalk(listener), [], 'the listener missed it');
     } finally {
         clearNoticeRule();
@@ -216,6 +223,7 @@ function setUp(template = CLERK) {
         renderBrainContext(brainContext(clerk, { asker: alice }), {}),
         /- The one asking gave you "a sealed letter"/,
     );
+    await nextAnswer();
     assert.deepEqual(
         recentTalk(blind).map((l) => l.kind),
         ['answer'],

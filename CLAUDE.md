@@ -48,13 +48,12 @@ a message, saving a file), check this list and grep for the obvious name.
   for anything said out loud.
 - `modules/npcs/dialogue.js`: an NPC's reaction to someone, for any verb
   that addresses one (`ask`, `sayto`, `give`): `answerFor`, `hearTold`,
-  `hearGiven` pick it; `answerNowOrLater` shows it now or when a higher
-  tier answers (`audience` for who gets it, if not everyone);
-  `answerLines(npc, answer, viewer, asker)` renders it (pass the asker:
-  they alone get the out-of-character "try again" note when the NPC
-  can't answer yet).
-- `notice.js`'s `tellNoticed(notices, render, { then })` puts a reaction
-  after the suspicious note, in the same message.
+  `hearGiven` pick it; `answerInTurn` shows it a moment later, in the
+  NPC's queue (`modules/npcs/answerQueue.js`; `audience` for who gets
+  it, if not everyone). Never show an NPC's answer straight away: timing
+  would give the tiers away. `answerLines(npc, answer, viewer, asker)`
+  renders it (pass the asker: they alone get the out-of-character "try
+  again" note when the NPC can't answer yet).
 
 **Movement**
 
@@ -148,7 +147,9 @@ what)`, which names the file in errors.
 **Tests**
 
 - `tests/helpers.js`: `fakeSocket`, `makeCharacter(name, props)`,
-  `lastMessage`.
+  `lastMessage`; `nextAnswer()` lets NPC answers arrive, and
+  `npcReply(command, world, args, character)` runs `ask`/`sayto`/`give`
+  and returns the answer.
 - To see a change in the running game: `pnpm playtest <scene.json>` (the
   `playtest` skill), with throwaway saves and the AI tier off by default.
 

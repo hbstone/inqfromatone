@@ -69,9 +69,12 @@
 //               something in the old chapel, but has never said so." }
 //
 // An NPC's "thinking" (an emote and/or line, default a thoughtful pause) is
-// what it does when the higher tier can't take a question just yet: it's
-// still answering another, or the asker has to wait a moment before the
-// next.
+// what it does when it can't take a question just yet: too many are
+// waiting for an answer already, or the higher tier says the asker has to
+// wait a moment before the next.
+//
+// Every answer comes in its turn, a moment after the question (see
+// answerInTurn): the room sees the question at once and the answer after.
 //
 // A routine post (see routine.js) can give its own topics and/or
 // unknownTopic, which replace the NPC's while they're at that post: a
@@ -83,12 +86,12 @@
 import { getGameTime } from '../gameClock.js';
 import { capitalizeFirst } from '../color.js';
 import { emit } from '../events.js';
-import { guard } from '../guard.js';
 import { nameFor, tellRoom } from '../naming.js';
 import { currentRoutineEntry } from './routine.js';
 import { heardAnswer, recallHeard, recallSighting, rememberSaid, rememberTold, sightingAnswer } from './knowledge.js';
 import { canSense } from '../senses.js';
-import { route } from './switchboard.js';
+import { answerInTurn as queueAnswer } from './answerQueue.js';
+import { route, thinking } from './switchboard.js';
 import { performAction } from './actions.js';
 import { validateWhen, whenHolds } from '../conditions.js';
 import { willShare } from './relationships.js';
@@ -205,8 +208,8 @@ function currentDialogue(npc, hour) {
  *   Who's asking and where (for sightings and conditions); time (the game
  *   clock's), hour and now (game minutes) are overridable for tests. kind:
  *   "ask", or "say" for something said to it (see hearTold).
- * @returns {{ says?: string, emote?: string }|{ pending: Promise<{ says?: string, emote?: string }> }}
- *   The answer, or for an escalated question, the promise of one (see
+ * @returns {{ says?: string, emote?: string }|{ pending: () => Promise<{ says?: string, emote?: string }> }}
+ *   The answer, or for an escalated question, a way to ask for one (see
  *   switchboard.js).
  */
 export function answerFor(npc, asked, { asker, room, time = getGameTime(), hour = time.hour, now, kind = 'ask' } = {}) {
@@ -258,48 +261,51 @@ export function answerFor(npc, asked, { asker, room, time = getGameTime(), hour 
 }
 
 /**
- * Show an NPC's answer now, or, for one a higher tier is still working on,
- * when it comes: to the whole room, as long as the NPC and the speaker are
- * both still there to have the conversation. One the higher tier wrote, the
- * NPC remembers saying (see knowledge.js's rememberSaid). If the tier chose
- * an action, the NPC then does it (see actions.js), and remembers that too.
- * @param {object|null} reply - From answerFor, hearTold or hearGiven.
+ * Show an NPC's answer in its turn (see answerQueue.js: in order, and never
+ * instantly, so nobody can tell a scripted answer from a higher tier's by
+ * how fast it came): to the whole room, as long as the NPC and the speaker
+ * are both still there to have the conversation. A higher tier is only
+ * asked once it's this question's turn. One the higher tier wrote, the NPC
+ * remembers saying (see knowledge.js's rememberSaid). If the tier chose an
+ * action, the NPC then does it (see actions.js), and remembers that too.
+ * With too many questions waiting already, it pauses to think instead, and
+ * the asker is told to try again.
+ * @param {object|null} reply - From answerFor, hearTold or hearGiven: an
+ *   answer, { pending } for a higher tier's, or null for no reaction.
  * @param {{ world?: object, npc: object, speaker: object, room: object, heard: string,
  *   kind?: 'ask'|'say'|'given', audience?: (viewer: object) => boolean }} conversation -
  *   world: for an action. heard: what was asked or said, as typed, or what
  *   was given. audience: who gets the answer, if not everyone there (a give
  *   someone kept quiet, see give.js).
- * @returns {object|null} The answer to show now, if there is one.
  */
-export function answerNowOrLater(reply, { world, npc, speaker, room, heard, kind = 'ask', audience }) {
-    if (!reply?.pending) {
-        return reply ?? null;
+export function answerInTurn(reply, { world, npc, speaker, room, heard, kind = 'ask', audience }) {
+    if (!reply) {
+        return;
     }
-    reply.pending.then((later) =>
-        guard(`answer from ${npc.templateId}`, () => {
-            const here = (c) => c.roomId === room.id && room.characters.includes(c);
-            if (!here(npc) || !here(speaker)) {
-                return;
-            }
-            const left = audience ? room.characters.filter((c) => c !== speaker && !audience(c)) : [];
-            tellRoom(room, (viewer) => answerLines(npc, later, viewer, speaker).map(capitalizeFirst).join('\n'), left);
-            emit('speech', { room, speaker: npc, kind: 'answer', answer: later, to: speaker, audience }); // see conversation.js
-            const did =
-                later.action && world ? performAction(world, npc, later.action, { asker: speaker, room }) : null;
-            if (later.higherTier) {
-                rememberSaid(
-                    npc,
-                    speaker,
-                    heard,
-                    did ? { ...later, did } : later,
-                    later.higherTier.drewOn,
-                    undefined,
-                    { say: 'said', given: 'given' }[kind] ?? 'asked',
-                );
-            }
-        }),
-    );
-    return null;
+    const here = (c) => c.roomId === room.id && room.characters.includes(c);
+    const deliver = (answer) => {
+        const left = audience ? room.characters.filter((c) => c !== speaker && !audience(c)) : [];
+        tellRoom(room, (viewer) => answerLines(npc, answer, viewer, speaker).map(capitalizeFirst).join('\n'), left);
+        emit('speech', { room, speaker: npc, kind: 'answer', answer, to: speaker, audience }); // see conversation.js
+        const did = answer.action && world ? performAction(world, npc, answer.action, { asker: speaker, room }) : null;
+        if (answer.higherTier) {
+            rememberSaid(
+                npc,
+                speaker,
+                heard,
+                did ? { ...answer, did } : answer,
+                answer.higherTier.drewOn,
+                undefined,
+                { say: 'said', given: 'given' }[kind] ?? 'asked',
+            );
+        }
+    };
+    queueAnswer(npc, {
+        wanted: () => here(npc) && here(speaker),
+        work: () => (reply.pending ? reply.pending() : reply),
+        deliver,
+        busy: () => thinking(npc),
+    });
 }
 
 /**
@@ -321,7 +327,7 @@ export function answerNowOrLater(reply, { world, npc, speaker, room, heard, kind
  * @param {{ room?: object, time?: object, hour?: number, now?: number }} [context] - room for
  *   a higher tier; the rest for tests.
  * @returns {object|null} How the NPC reacts, if at all: an answer, or
- *   { pending } for a higher tier's (see answerNowOrLater).
+ *   { pending } for a higher tier's (see answerInTurn).
  */
 export function hearTold(npc, speaker, message, { room, time = getGameTime(), hour = time.hour, now } = {}) {
     if (!canSense(npc, 'hearing', hour)) {
@@ -350,7 +356,7 @@ export function hearTold(npc, speaker, message, { room, time = getGameTime(), ho
  * @param {{ room?: object, time?: object, hour?: number }} [context] - room for
  *   a higher tier; the rest for tests.
  * @returns {object|null} An answer, or { pending } for a higher tier's (see
- *   answerNowOrLater).
+ *   answerInTurn).
  */
 export function hearGiven(npc, giver, gift, { room, time = getGameTime(), hour = time.hour } = {}) {
     const dialogue = currentDialogue(npc, hour);

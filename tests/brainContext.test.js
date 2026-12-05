@@ -115,7 +115,7 @@ function setUp() {
         return { says: 'Brass.' };
     });
     try {
-        await answerFor(bartender, 'key', { asker: alice, room: saloon, time: TIME }).pending;
+        await answerFor(bartender, 'key', { asker: alice, room: saloon, time: TIME }).pending();
         assert.equal(request.view.asker.seenAs, 'Alice');
         assert.equal(request.view.self.name, 'a mustachioed bartender');
     } finally {

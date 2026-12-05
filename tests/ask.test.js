@@ -5,7 +5,7 @@ import { ask } from '../modules/commands/ask.js';
 import { answerFor, validateDialogue } from '../modules/npcs/dialogue.js';
 import { setHigherTier } from '../modules/npcs/switchboard.js';
 import { reset as resetScheduler } from '../modules/scheduler.js';
-import { makeCharacter, lastMessage } from './helpers.js';
+import { makeCharacter, lastMessage, nextAnswer } from './helpers.js';
 
 const BARTENDER = {
     id: 'test/town/bartender',
@@ -33,18 +33,20 @@ function setUp() {
     return { world, alice, baeron, bartender, dog };
 }
 
-// An NPC answers from its topics; the asker gets the question and answer
-// together, and so does everyone else in the room, from their own view
+// An NPC answers from its topics, a moment after the question (see
+// modules/npcs/answerQueue.js), to everyone in the room from their own view
 {
     const { world, alice, baeron } = setUp();
     assert.equal(
         ask(world, ['bartender', 'about', 'whiskey'], alice),
-        'You ask a mustachioed bartender about whiskey.\nA mustachioed bartender says, "Only whiskey in town."',
+        'You ask a mustachioed bartender about whiskey.',
     );
-    assert.equal(
-        lastMessage(baeron),
-        'Alice asks a mustachioed bartender about whiskey.\nA mustachioed bartender says, "Only whiskey in town."',
-    );
+    assert.equal(lastMessage(baeron), 'Alice asks a mustachioed bartender about whiskey.');
+    await nextAnswer();
+    const answer = 'A mustachioed bartender says, "Only whiskey in town."';
+    assert.equal(lastMessage(alice), answer);
+    assert.equal(lastMessage(baeron), answer);
+    resetScheduler();
 }
 
 // An emote and a spoken line: the emote first. Keywords match as whole
@@ -54,10 +56,14 @@ function setUp() {
     const { world, alice } = setUp();
     assert.equal(
         ask(world, ['bartender', 'the', 'Card-Game', 'tonight?'], alice),
-        'You ask a mustachioed bartender about the Card-Game tonight.\n' +
-            'A mustachioed bartender nods at the corner table.\n' +
-            'A mustachioed bartender says, "Game starts at dusk."',
+        'You ask a mustachioed bartender about the Card-Game tonight.',
     );
+    await nextAnswer();
+    assert.equal(
+        lastMessage(alice),
+        'A mustachioed bartender nods at the corner table.\nA mustachioed bartender says, "Game starts at dusk."',
+    );
+    resetScheduler();
 }
 
 // The first matching topic answers; partial words don't match
@@ -69,8 +75,8 @@ function setUp() {
 
 // No match: the NPC's unknownTopic, else a default
 {
-    const { world, alice, dog } = setUp();
-    assert.match(ask(world, ['bartender', 'about', 'horses'], alice), /bartender keeps polishing the glass\.$/);
+    const { bartender, dog } = setUp();
+    assert.equal(answerFor(bartender, 'horses').emote, 'keeps polishing the glass.');
     assert.equal(answerFor(dog, 'anything').emote, "doesn't seem to know anything about that.");
 }
 
@@ -159,8 +165,9 @@ console.log('All tests passed');
             'You ask an old prospector about the key.',
         );
         assert.equal(lastMessage(baeron), 'Alice asks an old prospector about the key.');
-        answers.shift()({ emote: 'squints.', says: 'Brass, it was.' });
         await new Promise(setImmediate);
+        answers.shift()({ emote: 'squints.', says: 'Brass, it was.' });
+        await nextAnswer();
         const later = 'An old prospector squints.\nAn old prospector says, "Brass, it was."';
         assert.equal(lastMessage(alice), later);
         assert.equal(lastMessage(baeron), later);
@@ -170,11 +177,23 @@ console.log('All tests passed');
             [{ to: 'pc:alice', asked: 'the key', emote: 'squints.', says: 'Brass, it was.' }],
         );
 
+        // Left before it was her turn: the tier is never asked
         ask(world, ['prospector', 'about', 'the', 'key'], alice);
         room.removeCharacter(alice);
         alice.roomId = null;
-        answers.shift()({ says: 'Too late.' });
+        await nextAnswer();
+        assert.equal(answers.length, 0, 'nobody to answer, so not worth asking');
+        assert.equal(lastMessage(baeron), 'Alice asks an old prospector about the key.', 'asker left: no answer');
+
+        // Left while the tier was working on it: the answer is dropped
+        room.addCharacter(alice);
+        alice.roomId = room.id;
+        ask(world, ['prospector', 'about', 'the', 'key'], alice);
         await new Promise(setImmediate);
+        room.removeCharacter(alice);
+        alice.roomId = null;
+        answers.shift()({ says: 'Too late.' });
+        await nextAnswer();
         assert.equal(lastMessage(baeron), 'Alice asks an old prospector about the key.', 'asker left: no answer');
         assert.equal(prospector.knowledge.said.length, 1, 'nobody heard it, so it was never said');
 
@@ -182,8 +201,9 @@ console.log('All tests passed');
         room.addCharacter(alice);
         alice.roomId = room.id;
         ask(world, ['prospector', 'about', 'the', 'key'], alice);
-        answers.shift()(null);
         await new Promise(setImmediate);
+        answers.shift()(null);
+        await nextAnswer();
         assert.equal(lastMessage(alice), 'An old prospector says, "Lost one."');
         assert.equal(prospector.knowledge.said.length, 1);
     } finally {

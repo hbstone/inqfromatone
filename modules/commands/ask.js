@@ -2,15 +2,15 @@
 // question. An NPC answers from the topics in its content (see
 // modules/npcs/dialogue.js); a player answers however they like, with say.
 //
-// A question the NPC escalates to a higher brain tier (see
-// modules/npcs/switchboard.js) is answered when that tier is done: the room
-// sees the question now and the answer a moment later, as long as the NPC
-// and the asker are both still there to have the conversation. Then the
+// The room sees the question now and the NPC's answer a moment later, in
+// its turn (see modules/npcs/dialogue.js's answerInTurn), as long as the
+// NPC and the asker are both still there to have the conversation. A
+// question the NPC escalates to a higher brain tier (see
+// modules/npcs/switchboard.js) is answered when that tier is done, and the
 // NPC remembers what it said (see modules/npcs/knowledge.js).
-import { capitalizeFirst } from '../color.js';
 import { emit } from '../events.js';
 import { findCharacter, nameFor, tellRoom } from '../naming.js';
-import { answerFor, answerLines, answerNowOrLater } from '../npcs/dialogue.js';
+import { answerFor, answerInTurn } from '../npcs/dialogue.js';
 
 const USAGE = 'Usage: ask <someone> about <topic>';
 
@@ -33,33 +33,22 @@ export const ask = (world, args, character) => {
         return `Ask ${nameFor(target, character)} about what?`;
     }
 
-    const answer = target.isNpc
-        ? answerNowOrLater(answerFor(target, topic, { asker: character, room }), {
-              world,
-              npc: target,
-              speaker: character,
-              room,
-              heard: topic,
-          })
-        : null;
-
-    // One block per viewer: the question, then the NPC's answer, if any.
-    const block = (question, viewer) =>
-        [question, ...(answer ? answerLines(target, answer, viewer, character) : [])].map(capitalizeFirst).join('\n');
-
+    if (target.isNpc) {
+        answerInTurn(answerFor(target, topic, { asker: character, room }), {
+            world,
+            npc: target,
+            speaker: character,
+            room,
+            heard: topic,
+        });
+    }
     tellRoom(
         room,
         (viewer) =>
-            block(
-                `${nameFor(character, viewer)} asks ${viewer === target ? 'you' : nameFor(target, viewer)} about ${topic}.`,
-                viewer,
-            ),
+            `${nameFor(character, viewer)} asks ${viewer === target ? 'you' : nameFor(target, viewer)} about ${topic}.`,
         [character],
     );
     // For NPCs following the conversation (see modules/npcs/conversation.js)
     emit('speech', { room, speaker: character, kind: 'ask', text: topic, to: target });
-    if (answer) {
-        emit('speech', { room, speaker: target, kind: 'answer', answer, to: character });
-    }
-    return block(`You ask ${nameFor(target, character)} about ${topic}.`, character);
+    return `You ask ${nameFor(target, character)} about ${topic}.`;
 };
