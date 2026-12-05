@@ -61,6 +61,44 @@ export function resolveRoomRef(ref, pack, zoneKey) {
 }
 
 /**
+ * The other way around: how a room written inside a zone would refer to
+ * the room with this World id. resolveRoomRef(roomRefFrom(id, p, z), p, z)
+ * is id.
+ * @param {string} roomId - "pack/zone/key".
+ * @param {string} pack
+ * @param {string} zoneKey
+ * @returns {string}
+ */
+export function roomRefFrom(roomId, pack, zoneKey) {
+    const [targetPack, targetZone, key] = roomId.split('/');
+    if (targetPack !== pack) {
+        return roomId;
+    }
+    return targetZone === zoneKey ? key : `${targetZone}/${key}`;
+}
+
+/**
+ * A zone's rooms as authored, with in-game edits (see modules/building/)
+ * laid over them: an edited room's fields replace its own, and a room
+ * built in-game is added at the end.
+ * @param {object[]} rooms - The zone's rooms.json.
+ * @param {string} zoneId - "pack/zone".
+ * @param {Record<string, object>} edits - Room World id -> fields.
+ * @returns {object[]}
+ */
+export function withRoomEdits(rooms, zoneId, edits = {}) {
+    const inZone = Object.entries(edits).filter(([id]) => id.slice(0, id.lastIndexOf('/')) === zoneId);
+    if (inZone.length === 0) {
+        return rooms;
+    }
+    const byKey = new Map(inZone.map(([id, fields]) => [id.slice(id.lastIndexOf('/') + 1), fields]));
+    const edited = rooms.map((room) => (byKey.has(room.key) ? { ...room, ...byKey.get(room.key) } : room));
+    const known = new Set(rooms.map((room) => room.key));
+    const added = [...byKey].filter(([key]) => !known.has(key)).map(([key, fields]) => ({ key, ...fields }));
+    return [...edited, ...added];
+}
+
+/**
  * An item's World id from a reference written inside a pack: "key" is
  * this pack's, "pack/key" is used as-is.
  * @param {string} ref
@@ -161,12 +199,14 @@ function canHoldItems(template) {
  *   modules/packs/game.js). A pack's name, which namespaces its ids, is
  *   the folder holding its content/ (see mergeByKey.js's sourceName).
  *   Items merge across packs (see mergeByKey.js).
- * @param {{ startingRoom?: string|null }} [options] - The game config's
- *   startingRoom (a full "pack/zone/room" id), which beats any room's
- *   "isStartingRoom".
+ * @param {{ startingRoom?: string|null, roomEdits?: Record<string, object> }} [options] -
+ *   startingRoom: the game config's (a full "pack/zone/room" id), which
+ *   beats any room's "isStartingRoom". roomEdits: this game's rooms as
+ *   changed in-game (see modules/building/), laid over the packs' and
+ *   checked like them.
  * @returns {{ startingRoomKey: string|null }} The starting room's World id.
  */
-export function loadWorldData(world, contentDirs = defaultContentDirs(), { startingRoom = null } = {}) {
+export function loadWorldData(world, contentDirs = defaultContentDirs(), { startingRoom = null, roomEdits = {} } = {}) {
     const packs = [contentDirs].flat().map((dir) => {
         const pack = sourceName(dir, path);
         assertValidKey(pack, 'pack');
@@ -219,7 +259,7 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
         assertValidKey(zoneKey, 'zone');
         const zoneId = `${pack}/${zoneKey}`;
         const zoneData = readJson(path.join(zoneDir, 'zone.json'));
-        const rooms = readJson(path.join(zoneDir, 'rooms.json'));
+        const rooms = withRoomEdits(readJson(path.join(zoneDir, 'rooms.json')), zoneId, roomEdits);
         assertUniqueKeys(rooms, `room (zone "${zoneId}")`);
         const npcsFile = path.join(zoneDir, 'npcs.json');
         const npcs = fs.existsSync(npcsFile) ? readJson(npcsFile) : [];

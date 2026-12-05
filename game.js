@@ -22,7 +22,9 @@ import { loadHelp } from './modules/content/loadHelp.js';
 import { enableRecognition } from './modules/recognition/index.js';
 import { enableClaudeTier } from './modules/npcs/claudeTier.js';
 import { readGame, contentDirsOf, setUpPackCode } from './modules/packs/game.js';
-import { useSavesForGame } from './modules/saveDirs.js';
+import { buildFile, useSavesForGame } from './modules/saveDirs.js';
+import { readBuild } from './modules/building/edits.js';
+import { enableBuilding } from './modules/building/index.js';
 import path from 'path';
 
 const game = readGame(); // which packs this game is made of: games/$GAME.json, else games/default.json (see modules/packs/game.js)
@@ -32,7 +34,22 @@ useSavesForGame(game.name); // this game's own characters and rooms, under saves
 
 const world = new World(); // Initialize the world
 await setUpPackCode(game, world); // each pack's index.js registers its verbs/behaviors/listeners, before content refers to them
-const { startingRoomKey } = loadWorldData(world, contentDirs, { startingRoom: game.startingRoom }); // Load zone/room/item/NPC content
+const build = readBuild(buildFile()); // rooms built in this game, not yet exported to its packs (see modules/building/)
+const { startingRoomKey } = loadWorldData(world, contentDirs, {
+    startingRoom: game.startingRoom,
+    roomEdits: build.rooms,
+}); // Load zone/room/item/NPC content
+for (const id of Object.keys(build.rooms).filter((roomId) => !world.getRoomById(roomId))) {
+    console.warn(`The build file has room "${id}", but this game has no such zone; it's ignored.`);
+}
+if (game.building) {
+    enableBuilding({
+        world,
+        file: buildFile(),
+        build,
+        contentDirs: new Map(game.packs.map((p) => [p.name, p.contentDir])),
+    }); // dig, room, build (see modules/building/)
+}
 loadRoomStates(world); // Overlay any saved room state (dropped/placed items) onto the content defaults
 loadNpcBelongings(world); // what NPCs carry, once it's changed from their content's (see modules/npcs/belongings.js)
 loadNpcKnowledge(world); // what NPCs remember seeing (see modules/npcs/knowledge.js)

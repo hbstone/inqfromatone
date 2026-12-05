@@ -42,6 +42,20 @@ export class World {
     }
 
     /**
+     * Take an empty room out of the world (undoing a room built in-game,
+     * see modules/building/). Exits elsewhere that lead to it are the
+     * caller's to deal with.
+     * @param {string} id
+     */
+    removeRoom(id) {
+        const room = this.rooms.get(id);
+        if (room && (room.characters.length || room.inventory.length)) {
+            throw new Error(`Room "${id}" isn't empty.`);
+        }
+        this.rooms.delete(id);
+    }
+
+    /**
      * Retrieve a room by its unique ID.
      * @param {string} id - The unique ID of the room.
      * @returns {object|null} - The room object, or null if not found.

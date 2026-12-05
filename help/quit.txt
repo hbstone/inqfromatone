@@ -3,5 +3,5 @@ commands: quit
 
 quit
 Leave the game. Your character, what you carry, and where you are are
-saved. Type it in full. Some things, like being in a fight, keep you
-from quitting until they're over.
+saved. Type {Cquit{x in full: it can't be shortened. Some things, like
+being in a fight, keep you from quitting until they're over.

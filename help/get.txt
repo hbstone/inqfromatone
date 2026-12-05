@@ -8,6 +8,6 @@ Pick something up from the floor, or take it out of a container you're
 wearing, carrying, or one in the room (looked for in that order). People
 in the current room see you do it.
 
-Items can be picked out by number: get 2.key takes the second key, and
-get 3*arrow takes three arrows from a stack. Part of a word will do:
-get bri finds a brick.
+Items can be picked out by number: {Cget 2.key{x takes the second key, and
+{Cget 3*arrow{x takes three arrows from a stack. Part of a word will do:
+{Cget bri{x finds a brick.

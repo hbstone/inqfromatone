@@ -13,11 +13,14 @@ import path from 'path';
  * with it, creating the parent directory if needed.
  * @param {string} filePath
  * @param {unknown} data
+ * @param {{ indent?: number, finalNewline?: boolean }} [options] - Saves
+ *   use the defaults; a pack's content file is written like the rest of
+ *   the pack (4, with a final newline).
  */
-export function writeJsonAtomic(filePath, data) {
+export function writeJsonAtomic(filePath, data, { indent = 2, finalNewline = false } = {}) {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     const tempPath = `${filePath}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(data, null, 2));
+    fs.writeFileSync(tempPath, JSON.stringify(data, null, indent) + (finalNewline ? '\n' : ''));
     fs.renameSync(tempPath, filePath);
 }
 

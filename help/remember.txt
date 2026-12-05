@@ -13,9 +13,9 @@ rename <someone> <new name>  change the name you know them by
 forget <someone> memories    clear your notes about them
 forget <someone>             forget them entirely (notes first)
 
-You can remember yourself too, with "me": remember me <name> to see
+You can remember yourself too, with "me": {Cremember me <name>{x to see
 yourself by that name in your own emotes (nobody else does), and
-remember me <note> to keep notes about your character.
+{Cremember me <note>{x to keep notes about your character.
 
 Once remembered, you see that name and can type it. Each name needs a
-word of its own, so two people you know can't be called just "Tom".
+word of its own, so two people you know can't both be called just "Tom".

@@ -1,0 +1,32 @@
+keywords: building, build, dig, room, olc
+commands: dig, room, build
+
+dig <direction> <key> [name]
+Make a new room in that direction, with exits both ways, and step into
+it. The key names the room within this zone: lowercase letters, digits
+and dashes. Without a name, the room is named after its key.
+
+room
+Show this room's id, its description with its codes showing, its exits,
+and whether it's changed since the last export.
+
+room name <text>
+room desc <text>
+Rename or describe the room you're in. {{/ starts a new paragraph, and
+color codes work too (see {Chelp color{x). Type {Croom{x to see the codes in
+a description.
+
+room exit <direction> <room>
+room exit <direction> none
+Point an exit at a room, or remove it. This only changes the exit from
+the room you're in: for a way back, go there and set its exit too. Name
+the room the way content does: its key if it's in this zone, zone/key
+in this pack, or pack/zone/key.
+
+build
+build undo
+build export
+{Cbuild{x lists the rooms built or changed since the last export.
+{Cbuild undo{x undoes your latest edit. {Cbuild export{x writes everything
+into the packs' rooms.json files, ready to commit. Edits show at once
+and are saved as you go, for this game only, until they're exported.

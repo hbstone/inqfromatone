@@ -204,6 +204,11 @@ real theme built by someone else as the actual validation of the whole
 premise. (The in-game `help` system is in; it'll need access levels once
 staff-only verbs exist.)
 
+In-game building has started with rooms (`dig`, `room`, `build`). Next:
+items and NPCs the same way, then a fuller editor (menus or prompts,
+multi-line descriptions, drafts), designed with whoever's doing the
+building. Access levels can wait while it's only us.
+
 **Not yet scheduled** (ideas agreed on, waiting for their moment):
 
 - Brain levels per NPC: an important NPC (a king, say) names a level in

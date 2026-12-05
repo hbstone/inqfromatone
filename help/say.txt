@@ -4,14 +4,14 @@ see also: whisper, emote, ask, tell
 
 say <message>
 sayto <someone> <message>
-Speak aloud. This command is in character. Everyone in the room hears
-it. Say speaks to the room; sayto speaks to one person in front of
-everyone:
+Speak aloud. This command is in character, and everyone in the room
+hears it. {Csay{x speaks to the room; {Csayto{x speaks to one person in
+front of everyone:
 
   You say to a mustachioed bartender, "The stage is running late."
 
-An NPC you speak to with sayto answers if what you say touches on
-something it would talk about when asked, so "sayto keeper I found a
-key" works as well as "ask keeper about the key". Otherwise it
-acknowledges you, usually with a nod. Some NPCs remember what's said
-straight to them, and may repeat it when someone asks.
+An NPC you speak to with {Csayto{x answers if what you say touches on
+something it would talk about when asked, so {Csayto keeper I found a key{x
+works as well as {Cask keeper about the key{x. Otherwise it acknowledges
+you, usually with a nod. Some NPCs remember what's said straight to
+them, and may repeat it when someone asks.

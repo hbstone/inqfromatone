@@ -5,11 +5,11 @@ see also: say, presence
 emote <action>
 Describe what your character does, in the third person. Everyone,
 you included, sees your name followed by your text (you see your own
-name, or the one you remember yourself by: see "help remember"):
+name, or the one you remember yourself by: see {Chelp remember{x):
 
-  emote leans back and grins.
+  {Cemote leans back and grins.{x
   Wade leans back and grins.
 
 @word names someone in your current room and #word names an item, and
 each viewer sees them by the name they know them by:
-emote tosses #coin to @bartender.
+{Cemote tosses #coin to @bartender.{x
