@@ -7,15 +7,17 @@ import { World } from '../modules/World.js';
 import { listCommands } from '../modules/commands/registry.js';
 import { readGame, contentDirsOf, setUpPackCode } from '../modules/packs/game.js';
 import { enableRecognition } from '../modules/recognition/index.js';
+import { enableBuilding } from '../modules/building/index.js';
 import { commandsWithoutHelp, findHelp, helpTopics, loadHelp, parseHelp } from '../modules/content/loadHelp.js';
 import { help } from '../modules/commands/help.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'help-'));
 
-// Every verb a game can have has a help topic: core's (with recognition on)
-// and every pack's. The western game has every code pack in it.
+// Every verb a game can have has a help topic: core's (with recognition and
+// building on) and every pack's. The western game has every code pack in it.
 {
     enableRecognition({ charactersDir: path.join(tmp, 'characters') });
+    enableBuilding({ world: new World(), file: path.join(tmp, 'build.json'), contentDirs: new Map() });
     const game = readGame('western', {});
     await setUpPackCode(game, new World());
     loadHelp(contentDirsOf(game));

@@ -23,7 +23,9 @@ a message, saving a file), check this list and grep for the obvious name.
   purpose, so "whiskey-soaked" stays one. Not interchangeable with
   text.js's `wordsOf`.
 - `modules/color.js`: `capitalizeFirst` (skips leading color codes),
-  `stripColors`.
+  `stripColors` (`{/` stays a newline), `escapeColors` (show codes, not
+  use them), `lineBreaksToSpaces`. `{{` is a literal `{`: write it in
+  help that shows a code.
 - `modules/keywordMatch.js`: `keywordMatches` (does a typed token match
   someone's or something's keywords, fuzzily); `hasKeyword(item, wanted)`
   (a whole keyword, for content naming things: scavenge, `carrying`).
@@ -101,14 +103,18 @@ what)`, which names the file in errors.
 - `modules/content/mergeByKey.js`: `mergeByKey`, `sourceName`;
   `assertUniqueKeys`.
 - `modules/content/loadWorldData.js`: `resolveRoomRef`, `resolveItemRef`
-  (relative ids in content).
+  (relative ids in content), `roomRefFrom` (the other way, for writing
+  content), `withRoomEdits` (in-game building over a zone's rooms).
+- Saves vs content files: `writeJsonAtomic(file, data, { indent: 4,
+finalNewline: true })` for a pack's file (building's export).
 
 **Hooks for packs**
 
 - `modules/events.js`: `on`, `emit`. Anything said or done out loud
   emits `speech` (`{ room, speaker, kind, text, parts, to }`) so NPCs can follow
   the conversation (`modules/npcs/conversation.js`).
-- Registries: `registerCommand`, `registerBehavior` (NPCs; options
+- Registries: `registerCommand` (`lineBreaks: true` only for text that
+  isn't shown to a room), `registerBehavior` (NPCs; options
   `validate` for its settings at load, `collects` if it can leave the NPC
   carrying things),
   `registerCheckResolver`, `registerQuitBlocker` (`modules/commands/quit.js`),

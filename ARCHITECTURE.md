@@ -1681,7 +1681,7 @@ Try to go unnoticed...
 - **Only this game's topics show:** one whose commands aren't all
   registered (recognition's, in a game without it) is left out.
 - **Every verb needs one.** `tests/help.test.js` sets up the western
-  game (every code pack is in it) with recognition on, and fails if a
+  game (every code pack is in it) with recognition and building on, and fails if a
   registered command has no topic listing it under `commands:`, or if a
   `see also` names nothing.
 - `commands` stays as the quick list of every verb.
@@ -1689,6 +1689,39 @@ Try to go unnoticed...
 Plain text rather than JSON because help is prose. Not built: access
 levels, for when staff-only verbs exist and their help shouldn't show to
 everyone.
+
+## Building (OLC)
+
+Rooms can be built in-game with one-line commands (`modules/building/`):
+`dig <dir> <key> [name]`, `room name|desc|exit ...`, and `build` (what's
+pending), `build undo`, `build export`. A game turns them on with
+`"building": true` in `games/<name>.json` (the default game has it);
+without it they aren't registered. No access levels yet: only two people
+play and build, so anyone in such a game can build.
+
+- **A layer per game, exported into packs.** Edits are saved to
+  `saves/<game>/build.json` as they're made: every room touched since the
+  last export, by World id, with its name, description and exits written
+  the way its pack would (exits relative to its zone, `roomRefFrom`).
+  At startup `loadWorldData`'s `roomEdits` lays them over the packs'
+  rooms (`withRoomEdits`), so a built room goes through the same loader
+  as a pack's. `build export` writes them into each pack's
+  `zones/<zone>/rooms.json` (4-space JSON; `pnpm format` before
+  committing) and empties the layer. Packs are shared between games, so
+  building in one doesn't touch another until it's exported.
+- **Live.** An edit changes the room at once. Drafts and staging are for
+  when there are menus or prompts to build with.
+- **Undo** is per builder, latest first, kept while the server's up
+  (`UNDO_MAX`), and cleared by export. It won't step over someone
+  else's later change to the same room (refused and dropped). Undoing a
+  dig removes the room, but not while someone or something is in it or
+  another room has a way in (refused, kept to try again).
+- **Not yet:** deleting a room or changing its key (saves, routines and
+  other packs' exits name rooms by id), items, NPCs, zones. A
+  `build.json` that won't parse stops the server rather than being
+  overwritten by the next edit.
+- **Line breaks:** `room` takes `{/` (registerCommand's `lineBreaks`),
+  and shows a description with its codes visible (`escapeColors`).
 
 ## Recognition
 
@@ -1826,7 +1859,8 @@ without `GAME` it's `default`.
 **Saves are per game.** Each game is its own world: its characters and
 room state live under `saves/<game>/characters/` and `saves/<game>/rooms/`,
 and what NPCs remember under `saves/<game>/npcs/` (`modules/saveDirs.js`,
-set once by `game.js`). Packs are shared between
+set once by `game.js`), and rooms built in-game, until exported, in
+`saves/<game>/build.json` (see "Building"). Packs are shared between
 games, but saves aren't. A shared items or systems pack is unaffected
 (saves hold their own copy of each item), and a shared pack with zones
 gets separate room state in each game instead of leaking floor items from

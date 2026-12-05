@@ -31,7 +31,7 @@ const NAME_PATTERN = KEY_PATTERN;
  * Read a game's config and its packs' manifests.
  * @param {string} [name] - Defaults to $GAME, else "default".
  * @param {{ gamesDir?: string, packsDir?: string }} [dirs] - For tests.
- * @returns {{ name: string, startingRoom: string|null, packs: {
+ * @returns {{ name: string, startingRoom: string|null, building: boolean, packs: {
  *   name: string, dir: string, manifest: object, contentDir: string|null,
  *   codeFile: string|null }[] }}
  */
@@ -90,7 +90,10 @@ export function readGame(name = process.env.GAME || 'default', { gamesDir = GAME
         }
     });
 
-    return { name, startingRoom: config.startingRoom ?? null, packs };
+    if (config.building !== undefined && typeof config.building !== 'boolean') {
+        throw new Error(`Game "${name}"'s "building" must be true or false.`);
+    }
+    return { name, startingRoom: config.startingRoom ?? null, building: config.building === true, packs };
 }
 
 /**

@@ -1,4 +1,5 @@
 {
     "packs": ["starter", "combat", "stealth"],
-    "startingRoom": "starter/start/starting-room"
+    "startingRoom": "starter/start/starting-room",
+    "building": true
 }

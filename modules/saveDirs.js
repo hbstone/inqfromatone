@@ -66,6 +66,11 @@ export function roomsDir() {
     return path.join(requireGame(), 'rooms');
 }
 
+/** @returns {string} The running game's in-game building, not yet exported to its packs (see modules/building/). */
+export function buildFile() {
+    return path.join(requireGame(), 'build.json');
+}
+
 /** @returns {string} The running game's logs directory (the AI tier's call log). */
 export function logsDir() {
     return path.join(requireGame(), 'logs');
