@@ -1694,7 +1694,9 @@ everyone.
 
 Zones and rooms can be built in-game with one-line commands
 (`modules/building/`): `goto <room>`, `dig <dir> <key or zone/key>
-[name]`, `room name|desc|exit|indoors ...`, `zone new <key> <name>`, and
+[name]`, `room new <key or zone/key> [name]` (no exits yet: for an area
+that isn't ready to join the rest), `room name|desc|exit|indoors ...`,
+`zone new <key> <name>`, and
 `build` (what's pending), `build undo`, `build export`. A game turns them
 on with `"building": true` in `games/<name>.json` (the default game has
 it); without it they aren't registered. No access levels yet: only two

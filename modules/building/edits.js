@@ -119,6 +119,14 @@ export function createBuilder({ world, file, build = {}, contentDirs }) {
 
     const save = () => writeJsonAtomic(file, build);
 
+    // A new, empty room in a zone, indoors if the zone is
+    function addRoom(zoneId, id, name) {
+        const room = world.getRoomById(world.addRoom(name, '', id));
+        room.zone = zoneId;
+        room.indoors = world.getZone(zoneId).indoors;
+        return room;
+    }
+
     // Run one edit: remember what it touches as it was, apply it, write the
     // build file, and let its builder undo it.
     function change(builder, label, { rooms = [], zones = [] }, apply) {
@@ -152,6 +160,18 @@ export function createBuilder({ world, file, build = {}, contentDirs }) {
         },
 
         /**
+         * A new room on its own, with no exits.
+         * @param {object} builder
+         * @param {string} zoneId - Its zone.
+         * @param {string} key - Its key there (unused, valid).
+         * @param {string} name
+         */
+        makeRoom(builder, zoneId, key, name) {
+            const id = `${zoneId}/${key}`;
+            change(builder, `make room ${name}`, { rooms: [id] }, () => addRoom(zoneId, id, name));
+        },
+
+        /**
          * A new room, joined to `from` both ways.
          * @param {object} builder
          * @param {object} from
@@ -165,9 +185,7 @@ export function createBuilder({ world, file, build = {}, contentDirs }) {
         dig(builder, from, direction, back, zoneId, key, name) {
             const id = `${zoneId}/${key}`;
             change(builder, `dig ${direction} to ${name}`, { rooms: [from.id, id] }, () => {
-                const room = world.getRoomById(world.addRoom(name, '', id));
-                room.zone = zoneId;
-                room.indoors = world.getZone(zoneId).indoors;
+                const room = addRoom(zoneId, id, name);
                 room.exits[back] = from.id;
                 from.exits[direction] = id;
             });

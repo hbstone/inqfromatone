@@ -228,6 +228,31 @@ const run = (world, character, line) => runCommand(world, character, line);
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { zones: {}, rooms: {} });
 }
 
+// room new: a room with no way in, for building an area before joining it
+// up; you're taken there, and undo takes it away once you've left
+{
+    const { world, alice, bob, start } = setUp();
+    run(world, alice, 'zone new cellars The Cellars');
+    const out = stripColors(run(world, alice, 'room new cellars/stair Cellar Stair'));
+    assert.match(out, /^Made Cellar Stair \[testpack\/cellars\/stair\], with no exits yet\.\nCellar Stair\n/);
+    const stair = world.getRoomById('testpack/cellars/stair');
+    assert.equal(alice.roomId, stair.id);
+    assert.deepEqual(stair.exits, {});
+    assert.match(bob.socket.messages.join('\n'), /Alice vanishes\./);
+    assert.equal(run(world, alice, 'room new stair'), 'That zone already has a room "stair".');
+    assert.match(run(world, alice, 'room new'), /^Usage: room new/);
+
+    assert.equal(start().getRoomById('testpack/cellars/stair').name, 'Cellar Stair', 'saved like any other');
+}
+{
+    const { world, alice } = setUp();
+    run(world, alice, 'room new shed');
+    assert.match(run(world, alice, 'build undo'), /yet: Shed has someone or something in it/);
+    run(world, alice, 'goto gate');
+    assert.equal(run(world, alice, 'build undo'), 'Undone: make room Shed.');
+    assert.equal(world.getRoomById('testpack/yard/shed'), null);
+}
+
 // A zone made in-game, and its rooms, come back at the next start
 {
     const { world, alice, start } = setUp();

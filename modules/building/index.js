@@ -8,6 +8,8 @@
 //   dig <direction> <key> [name]   a new room that way, joined both
 //                                  ways; zone/key digs into another zone
 //                                  of this pack
+//   room new <key> [name]          a room with no exits yet (zone/key
+//                                  for another zone), and go there
 //   room                           its id, zone, description (codes
 //                                  showing), exits, indoors, build status
 //   room name <text>
@@ -92,6 +94,28 @@ function goto(world, args, character) {
     return look(world, [], character);
 }
 
+// Where a new room named "key" or "zone/key" would go, in this pack:
+// { zoneId, key }, or { error } if it can't.
+function newRoomSpot(world, here, target) {
+    const [pack, hereZone] = here.zone.split('/');
+    const parts = target.split('/');
+    if (parts.length > 2) {
+        return { error: 'New rooms go in this pack: give a key, or zone/key for another of its zones.' };
+    }
+    const [zoneKey, key] = parts.length === 2 ? parts : [hereZone, target];
+    const zoneId = `${pack}/${zoneKey}`;
+    if (!world.getZone(zoneId)) {
+        return { error: `This pack has no zone "${zoneKey}". Make one with: zone new <key> <name>` };
+    }
+    if (!KEY_PATTERN.test(key ?? '')) {
+        return { error: BAD_KEY(key ?? target) };
+    }
+    if (world.getRoomById(`${zoneId}/${key}`)) {
+        return { error: `That zone already has a room "${key}".` };
+    }
+    return { zoneId, key };
+}
+
 function dig(world, args, character) {
     const [directionWord, target, ...nameWords] = args;
     const direction = directionFrom(directionWord);
@@ -102,27 +126,31 @@ function dig(world, args, character) {
     if (here.exits[direction]) {
         return `There's already an exit ${direction}.`;
     }
-    const [pack, hereZone] = here.zone.split('/');
-    const parts = target.split('/');
-    if (parts.length > 2) {
-        return 'dig makes rooms in this pack: give a key, or zone/key for another of its zones.';
-    }
-    const [zoneKey, key] = parts.length === 2 ? parts : [hereZone, target];
-    const zoneId = `${pack}/${zoneKey}`;
-    if (!world.getZone(zoneId)) {
-        return `This pack has no zone "${zoneKey}". Make one with: zone new <key> <name>`;
-    }
-    if (!KEY_PATTERN.test(key ?? '')) {
-        return BAD_KEY(key ?? target);
-    }
-    if (world.getRoomById(`${zoneId}/${key}`)) {
-        return `That zone already has a room "${key}".`;
+    const { zoneId, key, error } = newRoomSpot(world, here, target);
+    if (error) {
+        return error;
     }
     const name = nameWords.join(' ') || titleFromKey(key);
     builder.dig(character, here, direction, OPPOSITES[direction], zoneId, key, name);
     return [`You dig ${direction}: ${name}.`, movePlayer(world, character, here, direction, OPPOSITES[direction])].join(
         '\n',
     );
+}
+
+// room new: a room with no way in or out yet, for an area that isn't
+// ready to join the rest. You're taken there.
+function newRoom(world, here, [target, ...nameWords], character) {
+    if (!target) {
+        return 'Usage: room new <key> [name], or zone/key for another zone';
+    }
+    const { zoneId, key, error } = newRoomSpot(world, here, target);
+    if (error) {
+        return error;
+    }
+    const name = nameWords.join(' ') || titleFromKey(key);
+    builder.makeRoom(character, zoneId, key, name);
+    const made = `Made ${name} [${zoneId}/${key}], with no exits yet.`;
+    return [made, goto(world, [`${zoneId}/${key}`], character)].join('\n');
 }
 
 function room(world, args, character) {
@@ -147,10 +175,12 @@ function room(world, args, character) {
             return `Description set:\n${text}`;
         case 'exit':
             return setExit(world, here, rest, character);
+        case 'new':
+            return newRoom(world, here, rest, character);
         case 'indoors':
             return setIndoors(here, rest[0], character);
         default:
-            return 'Usage: room [name|desc|exit|indoors] ...';
+            return 'Usage: room [new|name|desc|exit|indoors] ...';
     }
 }
 
