@@ -79,8 +79,8 @@ export function roomRefFrom(roomId, pack, zoneKey) {
 
 /**
  * A zone's rooms as authored, with in-game edits (see modules/building/)
- * laid over them: an edited room's fields replace its own, and a room
- * built in-game is added at the end.
+ * laid over them: an edited room's fields replace its own (null removes
+ * one), and a room built in-game is added at the end.
  * @param {object[]} rooms - The zone's rooms.json.
  * @param {string} zoneId - "pack/zone".
  * @param {Record<string, object>} edits - Room World id -> fields.
@@ -92,10 +92,28 @@ export function withRoomEdits(rooms, zoneId, edits = {}) {
         return rooms;
     }
     const byKey = new Map(inZone.map(([id, fields]) => [id.slice(id.lastIndexOf('/') + 1), fields]));
-    const edited = rooms.map((room) => (byKey.has(room.key) ? { ...room, ...byKey.get(room.key) } : room));
+    const edited = rooms.map((room) => (byKey.has(room.key) ? withEdit(room, byKey.get(room.key)) : room));
     const known = new Set(rooms.map((room) => room.key));
-    const added = [...byKey].filter(([key]) => !known.has(key)).map(([key, fields]) => ({ key, ...fields }));
+    const added = [...byKey].filter(([key]) => !known.has(key)).map(([key, fields]) => withEdit({ key }, fields));
     return [...edited, ...added];
+}
+
+/**
+ * Content (a room, a zone.json) with an in-game edit's fields laid over
+ * it: null removes a field, so it falls back to its default (a room's
+ * "indoors" to its zone's).
+ * @param {object} content
+ * @param {object} [fields]
+ * @returns {object}
+ */
+export function withEdit(content, fields = {}) {
+    const merged = { ...content, ...fields };
+    for (const [field, value] of Object.entries(fields)) {
+        if (value === null) {
+            delete merged[field];
+        }
+    }
+    return merged;
 }
 
 /**
@@ -199,14 +217,20 @@ function canHoldItems(template) {
  *   modules/packs/game.js). A pack's name, which namespaces its ids, is
  *   the folder holding its content/ (see mergeByKey.js's sourceName).
  *   Items merge across packs (see mergeByKey.js).
- * @param {{ startingRoom?: string|null, roomEdits?: Record<string, object> }} [options] -
+ * @param {{ startingRoom?: string|null, roomEdits?: Record<string, object>,
+ *   zoneEdits?: Record<string, object> }} [options] -
  *   startingRoom: the game config's (a full "pack/zone/room" id), which
- *   beats any room's "isStartingRoom". roomEdits: this game's rooms as
- *   changed in-game (see modules/building/), laid over the packs' and
- *   checked like them.
+ *   beats any room's "isStartingRoom". roomEdits and zoneEdits: this
+ *   game's rooms and zones as changed or made in-game (see
+ *   modules/building/), by World id, laid over the packs' and checked
+ *   like them.
  * @returns {{ startingRoomKey: string|null }} The starting room's World id.
  */
-export function loadWorldData(world, contentDirs = defaultContentDirs(), { startingRoom = null, roomEdits = {} } = {}) {
+export function loadWorldData(
+    world,
+    contentDirs = defaultContentDirs(),
+    { startingRoom = null, roomEdits = {}, zoneEdits = {} } = {},
+) {
     const packs = [contentDirs].flat().map((dir) => {
         const pack = sourceName(dir, path);
         assertValidKey(pack, 'pack');
@@ -236,7 +260,8 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
         validateItemSizes(item);
     }
 
-    // Every pack's zones: in pack order, then by key within a pack.
+    // Every pack's zones: in pack order, then by key within a pack. A zone
+    // made in-game and not exported yet has no folder (dir null).
     const zoneDirs = []; // { pack, zoneKey, dir }
     for (const { pack, dir } of packs) {
         const zonesDir = path.join(dir, 'zones');
@@ -244,6 +269,12 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
         const entries = fs.readdirSync(zonesDir, { withFileTypes: true }).filter((entry) => entry.isDirectory());
         for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
             zoneDirs.push({ pack, zoneKey: entry.name, dir: path.join(zonesDir, entry.name) });
+        }
+    }
+    for (const zoneId of Object.keys(zoneEdits)) {
+        const [pack, zoneKey] = zoneId.split('/');
+        if (seenPacks.has(pack) && !zoneDirs.some((z) => z.pack === pack && z.zoneKey === zoneKey)) {
+            zoneDirs.push({ pack, zoneKey, dir: null });
         }
     }
 
@@ -258,11 +289,11 @@ export function loadWorldData(world, contentDirs = defaultContentDirs(), { start
     for (const { pack, zoneKey, dir: zoneDir } of zoneDirs) {
         assertValidKey(zoneKey, 'zone');
         const zoneId = `${pack}/${zoneKey}`;
-        const zoneData = readJson(path.join(zoneDir, 'zone.json'));
-        const rooms = withRoomEdits(readJson(path.join(zoneDir, 'rooms.json')), zoneId, roomEdits);
+        const zoneData = withEdit(zoneDir ? readJson(path.join(zoneDir, 'zone.json')) : {}, zoneEdits[zoneId]);
+        const rooms = withRoomEdits(zoneDir ? readJson(path.join(zoneDir, 'rooms.json')) : [], zoneId, roomEdits);
         assertUniqueKeys(rooms, `room (zone "${zoneId}")`);
-        const npcsFile = path.join(zoneDir, 'npcs.json');
-        const npcs = fs.existsSync(npcsFile) ? readJson(npcsFile) : [];
+        const npcsFile = zoneDir && path.join(zoneDir, 'npcs.json');
+        const npcs = npcsFile && fs.existsSync(npcsFile) ? readJson(npcsFile) : [];
         assertUniqueKeys(npcs, `NPC (zone "${zoneId}")`);
         for (const npcData of npcs) {
             if (!npcData.key || !npcData.name) {

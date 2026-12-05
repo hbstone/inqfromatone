@@ -34,13 +34,16 @@ useSavesForGame(game.name); // this game's own characters and rooms, under saves
 
 const world = new World(); // Initialize the world
 await setUpPackCode(game, world); // each pack's index.js registers its verbs/behaviors/listeners, before content refers to them
-const build = readBuild(buildFile()); // rooms built in this game, not yet exported to its packs (see modules/building/)
+const build = readBuild(buildFile()); // zones and rooms built in this game, not yet exported to its packs (see modules/building/)
 const { startingRoomKey } = loadWorldData(world, contentDirs, {
     startingRoom: game.startingRoom,
     roomEdits: build.rooms,
+    zoneEdits: build.zones,
 }); // Load zone/room/item/NPC content
-for (const id of Object.keys(build.rooms).filter((roomId) => !world.getRoomById(roomId))) {
-    console.warn(`The build file has room "${id}", but this game has no such zone; it's ignored.`);
+for (const id of [...Object.keys(build.zones), ...Object.keys(build.rooms)]) {
+    if (!world.getZone(id) && !world.getRoomById(id)) {
+        console.warn(`The build file has "${id}", but this game doesn't have its pack or zone; it's ignored.`);
+    }
 }
 if (game.building) {
     enableBuilding({
@@ -48,7 +51,7 @@ if (game.building) {
         file: buildFile(),
         build,
         contentDirs: new Map(game.packs.map((p) => [p.name, p.contentDir])),
-    }); // dig, room, build (see modules/building/)
+    }); // goto, dig, room, zone, build (see modules/building/)
 }
 loadRoomStates(world); // Overlay any saved room state (dropped/placed items) onto the content defaults
 loadNpcBelongings(world); // what NPCs carry, once it's changed from their content's (see modules/npcs/belongings.js)

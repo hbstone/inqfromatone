@@ -104,7 +104,8 @@ what)`, which names the file in errors.
   `assertUniqueKeys`.
 - `modules/content/loadWorldData.js`: `resolveRoomRef`, `resolveItemRef`
   (relative ids in content), `roomRefFrom` (the other way, for writing
-  content), `withRoomEdits` (in-game building over a zone's rooms).
+  content), `withEdit` and `withRoomEdits` (in-game building over
+  content; null removes a field).
 - Saves vs content files: `writeJsonAtomic(file, data, { indent: 4,
 finalNewline: true })` for a pack's file (building's export).
 

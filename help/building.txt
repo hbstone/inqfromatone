@@ -1,14 +1,28 @@
-keywords: building, build, dig, room, olc
-commands: dig, room, build
+keywords: building, build, dig, room, zone, goto, olc
+commands: goto, dig, room, zone, build
+
+goto <room>
+Go straight to a room. Name it the way content does: its key if it's in
+this zone, zone/key in this pack, or pack/zone/key. It has to be exact,
+and {Cgoto{x has to be typed in full. The room you leave sees you vanish,
+and the one you reach sees you appear.
 
 dig <direction> <key> [name]
+dig <direction> <zone>/<key> [name]
 Make a new room in that direction, with exits both ways, and step into
-it. The key names the room within this zone: lowercase letters, digits
-and dashes. Without a name, the room is named after its key.
+it. The key names the room within its zone: lowercase letters, digits
+and dashes. With zone/key, the room goes in another zone of this pack.
+Without a name, the room is named after its key.
+
+room new <key> [name]
+room new <zone>/<key> [name]
+Make a room with no exits yet, and go there. Useful for building an
+area before it joins the rest: nobody can walk in until you add an
+exit to it with {Croom exit{x. The key and name work as for {Cdig{x.
 
 room
-Show this room's id, its description with its codes showing, its exits,
-and whether it's changed since the last export.
+Show this room's id, its description with its codes showing, whether
+it's indoors, its exits, and whether it's changed since the last export.
 
 room name <text>
 room desc <text>
@@ -20,13 +34,22 @@ room exit <direction> <room>
 room exit <direction> none
 Point an exit at a room, or remove it. This only changes the exit from
 the room you're in: for a way back, go there and set its exit too. Name
-the room the way content does: its key if it's in this zone, zone/key
-in this pack, or pack/zone/key.
+the room as for {Cgoto{x.
+
+room indoors on|off
+Whether the room is indoors, out of the weather. A room starts out the
+same as its zone; turn this off for a courtyard in an indoor zone.
+
+zone
+zone new <key> <name>
+{Czone{x shows the zone you're in. {Czone new{x makes a new zone in this
+pack, with no rooms yet. To make its first room, go to a room next to
+where it should be and use {Cdig <direction> <zone>/<key>{x.
 
 build
 build undo
 build export
-{Cbuild{x lists the rooms built or changed since the last export.
-{Cbuild undo{x undoes your latest edit. {Cbuild export{x writes everything
-into the packs' rooms.json files, ready to commit. Edits show at once
+{Cbuild{x lists the zones and rooms built or changed since the last
+export. {Cbuild undo{x undoes your latest edit. {Cbuild export{x writes
+everything into the packs' files, ready to commit. Edits show at once
 and are saved as you go, for this game only, until they're exported.
