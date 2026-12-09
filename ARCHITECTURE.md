@@ -614,8 +614,8 @@ SIGTERM, and a best-effort save on a fatal error.
 
 ## Login and passwords
 
-The login conversation (name → password → description for new
-characters) lives in `modules/login.js`, built per-world by
+The login conversation (name → password → creation steps, see
+"Character creation" below) lives in `modules/login.js`, built per-world by
 `createLoginHandler` so tests can drive it against a throwaway World and
 save directory instead of `game.js`'s real one.
 
@@ -631,7 +631,7 @@ scale, and the command pipeline is synchronous anyway; revisit with async
 scrypt if login volume ever makes that noticeable.
 
 **Nothing is written until creation finishes.** The new character's hash
-is held in memory (`pendingPasswordHash`) until the description step, so a
+is held in memory (`pendingPasswordHash`) until the last creation step, so a
 dropped connection mid-creation leaves no half-made save. Since nothing
 reserves the name on disk, two connections can both be creating the same
 name; whoever finishes first gets it, and the other is sent back to the
@@ -648,6 +648,43 @@ login handler syncs it after every step (hidden exactly when the stage is
 `password`) rather than toggling at each stage change, so no path can leave
 a player typing blind. Raw non-Telnet connections (e.g. netcat) just see
 a couple of garbage bytes.
+
+## Character creation
+
+Every game will want its own creation flow (a background, a roll, a
+hometown), so after the name and password, creation is a list of
+**steps**: core's first (a description, then a short description when
+recognition is on), then packs', in game order. A pack adds one with
+`pack.registerCreationStep({ key, prompt, answer, needed? })`
+(`modules/creation.js`):
+
+- `prompt` is text, or a function of the character (to show a fresh roll).
+- `answer(character, input)` sets whatever it decides on the character
+  (usually its own component) and returns nothing to move on,
+  `{ note }` to say something as it does, or `{ retry }` to ask again: the
+  retry text, then the prompt anew.
+- `needed(character)` decides whether it's asked, checked as the step comes
+  up, so it can depend on earlier answers. **Without it, a step is for new
+  characters only. With it, it's asked whenever it says yes, of returning
+  characters too**, before they appear. That's how a game that adds a step
+  later asks the characters made before it, the way recognition's short
+  description is asked of anyone who predates it (that's now just core's
+  second step, with a `needed`).
+
+Stats are set up before the steps, so a step can change them (western's
+background adds its `backgroundBonus` setting to one stat). A step that
+throws is logged and skipped, so a broken pack can't lock everyone out.
+Same-key steps clash unless the later one says `{ override: true }`.
+
+**`characterCreated`** `{ character, world }` is emitted once a new
+character is complete, just before their first save: for packs that give
+rather than ask (starting gear, their own data). It's not emitted for
+returning characters.
+
+What's not here yet: going back to change an earlier answer (a new
+connection starts over, since nothing's saved until the end), starting
+items from content rather than code, and steps that branch into
+sub-menus beyond what `retry` and `needed` allow.
 
 ## Connections: logging in twice takes over
 
@@ -1322,7 +1359,8 @@ toggle, and a prompt status.
   shows `[sneaking] > ` as a reminder.
 - **The odds,** per observer who can see: half the time they miss it, a
   quarter they see it as usual, a quarter they catch the sneaker trying.
-  Constants in `lib/sneaking.js`.
+  These are the pack's settings (`unnoticed`, `suspicious`), so a game
+  can change them (see "Packs").
 - **NPCs sneak from content:** `"components": { "stealth": { "sneaking":
 true } }` for a thief, or `{ "sneakChance": 0.3 }` for some of the time
   (the starter cat). NPC content's `components` is new: data for packs,
@@ -1856,7 +1894,7 @@ earlier ones.
 ```
 games/default.json        { "packs": ["starter", "combat"], "startingRoom": "starter/start/starting-room" }
 packs/<name>/
-  pack.json               { "name", "version", "description", "requires"? } - name must match the folder
+  pack.json               { "name", "version", "description", "requires"?, "settings"? } - name must match the folder
   content/                (optional) any of: items.json, zones/, stats/*.json, time.json, features.json
   index.js                (optional) export default function setup(pack) { ... }
 ```
@@ -1867,6 +1905,23 @@ saying which. It's for a dependency on a _specific_ pack. Combat doesn't
 use it: it needs some earlier pack to define strength and dexterity, not
 the starter pack in particular, and the stat override already fails
 clearly when none does.
+
+**Settings** let one pack serve several games. A pack lists what can be
+tuned, with defaults, in its manifest (`"settings": { "unnoticed": 0.5 }`);
+a game changes them by listing the pack as an object instead of a name:
+
+```json
+{ "packs": ["western", { "name": "stealth", "settings": { "unnoticed": 0.4 } }] }
+```
+
+The pack's code reads the merged, frozen result as `pack.settings`. A
+game may only set what the manifest lists, to a value of the same kind
+(number, text, true/false, list, object; a default of `null` takes
+anything), so a typo fails at startup rather than being quietly ignored.
+Anything finer, like a range, is the pack's to check in its setup:
+stealth refuses odds that add up to more than 1. Settings are for a
+pack's code; content that differs per game is still a later pack's
+override. Stealth's odds and western's `backgroundBonus` are the first.
 
 **Which game runs:** `GAME=<name> pnpm start` reads `games/<name>.json`;
 without `GAME` it's `default`.
@@ -1968,7 +2023,9 @@ content now just starts at the starting room.
 **Pack code** runs before content loads, in game order, so content can use
 the behaviors it registers. It receives a context object
 (`modules/packs/context.js`) with `registerCommand`, `registerBehavior`,
-`registerCheckResolver`, `on`, `every`, `after`, plus `name`, `dir`, `manifest` and `world`. Errors raised
+`registerCheckResolver`, `registerCreationStep`, `on`, `every`, `after` and
+more (the file lists them), plus `name`, `dir`, `manifest`, `settings` and
+`world`. Errors raised
 through it are labeled with the pack's name. It is **not a sandbox**: pack
 code is ordinary Node code and fully trusted. Only data-only packs are
 safe to take from strangers (the roadmap's "semi-trusted content" note).
@@ -1983,7 +2040,9 @@ shares nothing with the starter pack. It has its own zone (Dry Creek:
 street, saloon, livery, trail), items, a bartender and a stray dog, its
 own stats (strength and dexterity, which combat gives roles, plus grit,
 wits and charm), its own day with a `high-noon` phase, and one verb:
-`tip [someone]`, which uses whatever is in the head slot. It's the check
+`tip [someone]`, which uses whatever is in the head slot. New characters
+choose a background (drifter, rancher, gambler, preacher), a creation step
+that adds the pack's `backgroundBonus` setting to one stat. It's the check
 that a theme can be swapped without touching core. Its characters are
 its own (see "Saves are per game" above).
 

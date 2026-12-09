@@ -121,6 +121,13 @@ finalNewline: true })` for a pack's file (building's export).
   `registerCheckResolver`, `registerQuitBlocker` (`modules/commands/quit.js`),
   `registerCondition` (`modules/conditions.js`, with `whenHolds` and
   `validateWhen` for anything content can make conditional).
+- `modules/creation.js`: `registerCreationStep` (a pack's question at
+  character creation; `needed` to also ask returning characters). Events
+  `characterCreated` (new, before the first save), `characterEntering`,
+  `characterLeaving`.
+- `pack.settings`: a pack's tunables, defaults in its `pack.json`,
+  changed per game in `games/<name>.json`. Use it rather than a constant
+  a game might want different.
 - `modules/npcs/switchboard.js`: `setHigherTier`, `route` (escalated
   topics).
 - `registerNoticeRule` (`modules/notice.js`, one per game) and

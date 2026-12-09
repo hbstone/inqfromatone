@@ -1,5 +1,8 @@
 {
     "name": "western",
     "version": "1.0.0",
-    "description": "Dry Creek, a one-street frontier town: the street, the saloon, the livery and the trail out. A bartender and a stray dog, western stats and days, and a `tip` verb for tipping your hat. Stands on its own; add combat after it for fights."
+    "description": "Dry Creek, a one-street frontier town: the street, the saloon, the livery and the trail out. A bartender and a stray dog, western stats and days, and a `tip` verb for tipping your hat. New characters choose a background, which gives one stat a head start. Stands on its own; add combat after it for fights. Settings: backgroundBonus, how much a background adds to its stat.",
+    "settings": {
+        "backgroundBonus": 2
+    }
 }

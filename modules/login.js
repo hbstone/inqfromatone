@@ -1,12 +1,16 @@
-// The login/character-creation conversation: name -> password ->
-// (new characters only) description -> short description (when
-// recognition is on, see modules/recognition/; also asked of existing
-// characters who predate it). Pulled out of game.js so it can be
-// tested against a throwaway World and save directory - game.js loads the
-// real world and starts timers on import.
+// The login/character-creation conversation: name -> password -> creation
+// steps. The steps are core's (a description for new characters, and a
+// short description when recognition is on, see modules/recognition/),
+// then any packs add (modules/creation.js). Returning characters are asked
+// only steps that say they're needed, like a short description for someone
+// who predates recognition. Pulled out of game.js so it can be tested
+// against a throwaway World and save directory - game.js loads the real
+// world and starts timers on import.
 import { capitalizeFirst, stripColors } from './color.js';
 import { look } from './commands/look.js';
 import { emit } from './events.js';
+import { guard } from './guard.js';
+import { creationSteps } from './creation.js';
 import { initializeCharacterStats } from './content/loadStatDefinitions.js';
 import { findInWorldCharacter, takeOverConnection } from './connection.js';
 import { writeToSocket, setInputHidden } from './utils.js';
@@ -21,6 +25,59 @@ const NAME_PATTERN = /^[A-Za-z][A-Za-z ]{1,31}$/;
 // Wrong passwords allowed per connection before it's closed - a cheap
 // brake on someone scripting guesses over telnet.
 const MAX_PASSWORD_ATTEMPTS = 3;
+
+const SHORT_DESC_PROMPT =
+    'Enter a short description - how people who don\'t know you yet will see you, like "a bearded man" or "a wiry young woman":';
+
+// Core's creation steps, shaped like a pack's (see modules/creation.js) and
+// always asked before them.
+const CORE_STEPS = [
+    {
+        key: 'description',
+        prompt: 'Enter a description for your character:',
+        answer(character, input) {
+            if (!input) {
+                return { retry: 'Description cannot be blank.' };
+            }
+            character.description = input;
+        },
+    },
+    {
+        key: 'shortdesc',
+        prompt: SHORT_DESC_PROMPT,
+        needed: (character) => isRecognitionEnabled() && !character.shortDesc,
+        answer(character, input) {
+            const result = validateShortDesc(input, character.name);
+            if (result.error) {
+                return { retry: result.error };
+            }
+            character.shortDesc = result.value;
+            if (!character.new) {
+                return { note: `Strangers will see you as "${result.value}".` };
+            }
+        },
+    },
+];
+
+const allSteps = () => [...CORE_STEPS, ...creationSteps()];
+
+// With no `needed`, a step is for new characters only.
+function applies(step, character) {
+    if (!step.needed) {
+        return Boolean(character.new);
+    }
+    return guard(`creation step "${step.key}" (needed)`, () => Boolean(step.needed(character)), false);
+}
+
+function promptOf(step, character) {
+    return guard(
+        `creation step "${step.key}" (prompt)`,
+        () => (typeof step.prompt === 'function' ? step.prompt(character) : step.prompt),
+        null,
+    );
+}
+
+const lines = (...parts) => parts.filter(Boolean).join('\n');
 
 /**
  * Build the login handler for one world.
@@ -86,13 +143,15 @@ export function createLoginHandler({ world, startingRoomKey, charactersDir }) {
             }
 
             // A new character's password is only held in memory until the
-            // description step finishes - nothing is written to disk until
-            // the character is complete, so a dropped connection mid-creation
+            // creation steps finish - nothing is written to disk until the
+            // character is complete, so a dropped connection mid-creation
             // can't leave a half-made save behind.
             if (character.new) {
                 character.pendingPasswordHash = hashPassword(input);
-                character.stage = 'description';
-                return 'Enter a description for your character:';
+                // Stats first, so a pack's step can adjust them (a
+                // background, a roll).
+                initializeCharacterStats(character);
+                return nextStep(character, 0);
             }
 
             const saved = loadCharacterState(character.name, charactersDir);
@@ -140,42 +199,47 @@ export function createLoginHandler({ world, startingRoomKey, charactersDir }) {
             // A room that's since left content: start over at the starting room.
             character.pendingRoomId = (world.getRoomById(saved.roomId) ?? world.getRoomById(startingRoomKey)).id;
 
-            // From before recognition: ask for a short description before
-            // they appear to anyone (see modules/recognition/).
-            if (isRecognitionEnabled() && !character.shortDesc) {
-                character.stage = 'shortdesc';
-                return `Welcome back, ${character.name}! Before you go on: ${SHORT_DESC_PROMPT}`;
-            }
-
-            return enterExistingCharacter(character, `Welcome back, ${character.name}!`);
+            // Any steps added since they were made (a short description from
+            // before recognition, a pack's new question) come before they
+            // appear to anyone.
+            return nextStep(character, 0);
         }
 
-        // Handle description input
-        if (character.stage === 'description') {
-            if (!input) {
-                return 'Description cannot be blank. Please enter a description for your character:';
+        // Handle an answer to a creation step
+        if (character.stage === 'creating') {
+            const index = character.creationStep;
+            const step = allSteps()[index];
+            // A step that throws is logged and skipped rather than leaving
+            // the player stuck at it.
+            const result = guard(`creation step "${step.key}" (answer)`, () => step.answer(character, input));
+            if (result?.retry !== undefined) {
+                return [result.retry, promptOf(step, character)].filter(Boolean).join(' ');
             }
-
-            character.description = input;
-            if (isRecognitionEnabled()) {
-                character.stage = 'shortdesc';
-                return SHORT_DESC_PROMPT;
-            }
-            return finishCreation(character);
+            return nextStep(character, index + 1, result?.note);
         }
+    }
 
-        // Handle short description input (recognition only)
-        if (character.stage === 'shortdesc') {
-            const result = validateShortDesc(input, character.name);
-            if (result.error) {
-                return `${result.error} ${SHORT_DESC_PROMPT}`;
+    // Ask the first step from `from` on that applies to this character, or
+    // finish if none is left. `said` comes first: a note from the step just
+    // answered.
+    function nextStep(character, from, said = '') {
+        const steps = allSteps();
+        for (let i = from; i < steps.length; i++) {
+            const prompt = applies(steps[i], character) ? promptOf(steps[i], character) : null;
+            if (!prompt) {
+                continue;
             }
-            character.shortDesc = result.value;
-            if (character.new) {
-                return finishCreation(character);
-            }
-            return enterExistingCharacter(character, `Strangers will see you as "${result.value}".`);
+            character.stage = 'creating';
+            character.creationStep = i;
+            // A returning character's first question explains itself.
+            const first = !character.new && from === 0 ? `Welcome back, ${character.name}! Before you go on:` : '';
+            return lines(said, [first, prompt].filter(Boolean).join(' '));
         }
+        character.creationStep = null;
+        if (character.new) {
+            return finishCreation(character, said);
+        }
+        return enterExistingCharacter(character, said || `Welcome back, ${character.name}!`);
     }
 
     // A returning character, fully logged in: into the room they were in.
@@ -190,7 +254,7 @@ export function createLoginHandler({ world, startingRoomKey, charactersDir }) {
     }
 
     // The last creation step: save the new character and bring them in.
-    function finishCreation(character) {
+    function finishCreation(character, said) {
         // Nothing was reserved on disk at the name step, so two
         // connections can both be partway through creating the same new
         // name. Whoever finishes first gets it.
@@ -199,13 +263,16 @@ export function createLoginHandler({ world, startingRoomKey, charactersDir }) {
             character.pendingPasswordHash = null;
             character.description = null;
             character.shortDesc = null;
+            character.components = {};
             character.stage = 'name';
             return 'Someone just finished creating a character with that name. Please choose another name:';
         }
 
         character.isLoggedIn = true;
         character.stage = null;
-        initializeCharacterStats(character);
+        // Before the save, so whatever packs add (starting gear, their own
+        // data) is in the first one.
+        emit('characterCreated', { character, world });
 
         saveCharacterState(
             character.name,
@@ -219,9 +286,9 @@ export function createLoginHandler({ world, startingRoomKey, charactersDir }) {
         room.addCharacter(character);
         emit('characterEntering', { character, room, world });
 
-        return `Welcome, ${character.name}! Your description: "${character.description}"\n\n${look(world, [], character)}`;
+        return lines(
+            said,
+            `Welcome, ${character.name}! Your description: "${character.description}"\n\n${look(world, [], character)}`,
+        );
     }
 }
-
-const SHORT_DESC_PROMPT =
-    'Enter a short description - how people who don\'t know you yet will see you, like "a bearded man" or "a wiry young woman":';

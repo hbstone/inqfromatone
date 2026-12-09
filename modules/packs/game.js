@@ -12,6 +12,11 @@
 // explicitly (`"override": true` / `{ override: true }`). A manifest's
 // optional "requires" names packs that must come earlier in the game.
 //
+// A pack with settings lists them, with their defaults, in its manifest
+// ("settings": { "unnoticed": 0.5 }); a game changes them by listing the
+// pack as { "name": "stealth", "settings": { "unnoticed": 0.4 } } instead
+// of by name. The pack's code gets the result as pack.settings.
+//
 // Which game runs: the GAME environment variable, else "default".
 import fs from 'fs';
 import path from 'path';
@@ -32,8 +37,8 @@ const NAME_PATTERN = KEY_PATTERN;
  * @param {string} [name] - Defaults to $GAME, else "default".
  * @param {{ gamesDir?: string, packsDir?: string }} [dirs] - For tests.
  * @returns {{ name: string, startingRoom: string|null, building: boolean, packs: {
- *   name: string, dir: string, manifest: object, contentDir: string|null,
- *   codeFile: string|null }[] }}
+ *   name: string, dir: string, manifest: object, settings: object,
+ *   contentDir: string|null, codeFile: string|null }[] }}
  */
 export function readGame(name = process.env.GAME || 'default', { gamesDir = GAMES_DIR, packsDir = PACKS_DIR } = {}) {
     if (!NAME_PATTERN.test(name)) {
@@ -45,9 +50,17 @@ export function readGame(name = process.env.GAME || 'default', { gamesDir = GAME
     }
 
     const seen = new Set();
-    const packs = config.packs.map((packName) => {
+    const packs = config.packs.map((entry) => {
+        const listed = typeof entry === 'string' ? { name: entry } : entry;
+        const packName = listed?.name;
         if (typeof packName !== 'string' || !NAME_PATTERN.test(packName)) {
-            throw new Error(`Game "${name}" lists an invalid pack name ${JSON.stringify(packName)}.`);
+            throw new Error(`Game "${name}" lists an invalid pack name ${JSON.stringify(packName ?? entry)}.`);
+        }
+        const stray = Object.keys(listed).filter((key) => key !== 'name' && key !== 'settings');
+        if (stray.length) {
+            throw new Error(
+                `Game "${name}" lists pack "${packName}" with ${stray.join(', ')}: only name and settings.`,
+            );
         }
         if (seen.has(packName)) {
             throw new Error(`Game "${name}" lists pack "${packName}" twice.`);
@@ -65,6 +78,7 @@ export function readGame(name = process.env.GAME || 'default', { gamesDir = GAME
             name: packName,
             dir,
             manifest,
+            settings: settingsFor(name, packName, manifest.settings, listed.settings),
             contentDir: fs.existsSync(contentDir) ? contentDir : null,
             codeFile: fs.existsSync(codeFile) ? codeFile : null,
         };
@@ -94,6 +108,46 @@ export function readGame(name = process.env.GAME || 'default', { gamesDir = GAME
         throw new Error(`Game "${name}"'s "building" must be true or false.`);
     }
     return { name, startingRoom: config.startingRoom ?? null, building: config.building === true, packs };
+}
+
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * A pack's settings in one game: its manifest's defaults, with the game's
+ * changes over them. A game may only change a setting the manifest
+ * lists, to a value of the same kind (a typo or a wrong type fails at
+ * startup instead of being quietly ignored); a default of null takes
+ * anything.
+ * @param {string} gameName
+ * @param {string} packName
+ * @param {object} [defaults] - The manifest's "settings".
+ * @param {object} [changes] - The game's "settings" for this pack.
+ * @returns {object} Frozen.
+ */
+function settingsFor(gameName, packName, defaults = {}, changes = {}) {
+    if (!isPlainObject(defaults)) {
+        throw new Error(`Pack "${packName}"'s "settings" must be an object of defaults.`);
+    }
+    if (!isPlainObject(changes)) {
+        throw new Error(`Game "${gameName}"'s settings for pack "${packName}" must be an object.`);
+    }
+    const kindOf = (value) => (Array.isArray(value) ? 'list' : value === null ? 'null' : typeof value);
+    for (const [key, value] of Object.entries(changes)) {
+        if (!Object.hasOwn(defaults, key)) {
+            const known = Object.keys(defaults);
+            throw new Error(
+                `Game "${gameName}" sets "${key}" for pack "${packName}", which has no such setting` +
+                    (known.length ? ` (its settings: ${known.join(', ')}).` : ' (it has none).'),
+            );
+        }
+        const wanted = kindOf(defaults[key]);
+        if (wanted !== 'null' && kindOf(value) !== wanted) {
+            throw new Error(
+                `Game "${gameName}" sets pack "${packName}"'s "${key}" to ${JSON.stringify(value)}; it takes a ${wanted}.`,
+            );
+        }
+    }
+    return Object.freeze(structuredClone({ ...defaults, ...changes }));
 }
 
 /**

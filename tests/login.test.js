@@ -8,6 +8,8 @@ import { Character } from '../modules/Character.js';
 import { createLoginHandler } from '../modules/login.js';
 import { loadStatDefinitions } from '../modules/content/loadStatDefinitions.js';
 import { characterExists, loadCharacterState, saveCharacterState } from '../data.js';
+import { registerCreationStep } from '../modules/creation.js';
+import { on } from '../modules/events.js';
 
 loadStatDefinitions(); // the default game's stats (packs/starter)
 mock.method(console, 'warn', () => {});
@@ -157,6 +159,74 @@ try {
         const fresh = connect();
         send(fresh, 'Brandnew', 'pw');
         assert.deepEqual(echoRequests(fresh), [WILL_ECHO, WONT_ECHO], 'shown again for the description step');
+        leaveWorld(fresh.character);
+    }
+
+    // Packs' creation steps come after core's, in order; a retry asks again,
+    // a note is shown on the way out; whatever they set (and characterCreated
+    // adds) is in the first save
+    {
+        registerCreationStep({
+            key: 'hometown',
+            prompt: (character) => `Where is ${character.name} from?`,
+            answer(character, input) {
+                if (input.length < 3) {
+                    return { retry: 'Longer, please.' };
+                }
+                character.components.origin = { hometown: input };
+                return { note: `${input}, then.` };
+            },
+        });
+        // Asked whenever a character doesn't have one, new or returning
+        registerCreationStep({
+            key: 'oath',
+            prompt: 'Swear an oath:',
+            needed: (character) => !character.components.origin?.oath,
+            answer(character, input) {
+                character.components.origin = { ...character.components.origin, oath: input };
+            },
+        });
+        // A broken step is skipped, not a locked door
+        registerCreationStep({
+            key: 'broken',
+            prompt: 'Say anything:',
+            answer() {
+                throw new Error('a bug in a pack');
+            },
+        });
+        assert.throws(() => registerCreationStep({ key: 'oath', prompt: 'x', answer() {} }), /already registered/);
+        assert.throws(() => registerCreationStep({ key: 'Bad Key', prompt: 'x', answer() {} }), /creation step/);
+        assert.throws(() => registerCreationStep({ key: 'no-answer', prompt: 'x' }), /answer function/);
+
+        const created = [];
+        on('characterCreated', ({ character }) => {
+            created.push(character.name);
+            character.components.kit = ['a canteen'];
+        });
+
+        const socket = connect();
+        send(socket, 'Stepper', 'pw');
+        assert.equal(send(socket, 'A traveler.'), 'Where is Stepper from?');
+        assert.equal(send(socket, 'Al'), 'Longer, please. Where is Stepper from?');
+        assert.equal(send(socket, 'Albany'), 'Albany, then.\nSwear an oath:');
+        assert.equal(send(socket, 'To be kind.'), 'Say anything:');
+        assert.match(send(socket, 'hello'), /^Welcome, Stepper!/);
+        assert.deepEqual(created, ['Stepper']);
+        const saved = loadCharacterState('Stepper', charactersDir);
+        assert.deepEqual(saved.components.origin, { hometown: 'Albany', oath: 'To be kind.' });
+        assert.deepEqual(saved.components.kit, ['a canteen']);
+        assert.ok(saved.components.stats, 'stats are set up before the steps, so a step can change them');
+        leaveWorld(socket.character);
+
+        // A returning character made before the oath step is asked it, and
+        // only it, before they come in
+        const returning = connect();
+        assert.equal(send(returning, 'Newbie', 'pw'), 'Welcome back, Newbie! Before you go on: Swear an oath:');
+        assert.equal(returning.character.isLoggedIn, false);
+        assert.match(send(returning, 'Never to lie.'), /^Welcome back, Newbie!\n\n/);
+        assert.equal(returning.character.isLoggedIn, true);
+        assert.equal(returning.character.components.origin.oath, 'Never to lie.');
+        assert.deepEqual(created, ['Stepper'], 'characterCreated is for new characters only');
     }
 } finally {
     fs.rmSync(charactersDir, { recursive: true, force: true });

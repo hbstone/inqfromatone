@@ -25,7 +25,8 @@
 //                                             minute (MUD_TIME_SPEED)
 //     "players": {
 //       "Alice": { "shortdesc": "a tall woman" },   description, password optional
-//       "Bob": {}
+//       "Bob": { "creation": ["drifter"] }          answers to packs' creation
+//                                                   questions, in order
 //     },
 //     "steps": [
 //       { "as": "Alice", "do": "say Hello." },  send a line, wait for its prompt
@@ -175,6 +176,14 @@ async function logIn(player, settings) {
             player,
             settings.shortdesc ?? `a playtester in a ${HAT_COLORS[player.index % HAT_COLORS.length]} hat`,
         );
+    }
+    // Packs' own questions (see modules/creation.js)
+    for (const answer of settings.creation ?? []) {
+        if (/Welcome/.test(player.text)) {
+            break;
+        }
+        player.text = '';
+        await send(player, answer);
     }
     if (!/Welcome/.test(player.text)) {
         throw new Error(`${player.name} didn't finish logging in. The game said: ${player.text.trim()}`);

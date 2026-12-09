@@ -22,6 +22,10 @@ import { resolveCommand } from '../../../modules/commands/registry.js';
 import { stripColors } from '../../../modules/color.js';
 import { acquaintanceOf } from '../../../modules/npcs/relationships.js';
 import { TIPPED_HAT } from '../lib/tip.js';
+import { backgroundOf } from '../lib/background.js';
+import { creationSteps } from '../../../modules/creation.js';
+import { initializeCharacterStats } from '../../../modules/content/loadStatDefinitions.js';
+import { getStatValue } from '../../../modules/stats.js';
 
 const game = readGame('western');
 const dirs = contentDirsOf(game);
@@ -128,6 +132,28 @@ try {
         tip(world, ['bartender'], wade);
         tip(world, ['bartender'], wade);
         assert.equal(acquaintanceOf(bartender, 'pc:wade').sentiment, TIPPED_HAT);
+    }
+
+    // A background at creation: one stat gets the pack's backgroundBonus
+    // (2 by default); a character who has one isn't asked again
+    {
+        assert.equal(game.packs[0].settings.backgroundBonus, 2);
+        const step = creationSteps().find((s) => s.key === 'western-background');
+        loadStatDefinitions(dirs.map((dir) => path.join(dir, 'stats')));
+        const newcomer = new Character('Josie', 'Josie.');
+        initializeCharacterStats(newcomer);
+        try {
+            assert.match(step.prompt, /gambler +made a living reading faces across a card table \(wits\)/);
+            assert.equal(step.needed(newcomer), true);
+            assert.deepEqual(step.answer(newcomer, 'banker'), { retry: "That's not one of the choices." });
+            assert.equal(step.answer(newcomer, 'Gam'), undefined, 'the start of a name will do');
+            assert.equal(backgroundOf(newcomer), 'gambler');
+            assert.equal(getStatValue(newcomer, 'wits'), 12);
+            assert.equal(getStatValue(newcomer, 'charm'), 10);
+            assert.equal(step.needed(newcomer), false);
+        } finally {
+            loadStatDefinitions();
+        }
     }
 } finally {
     loadStatDefinitions();
