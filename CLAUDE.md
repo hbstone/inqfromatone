@@ -33,7 +33,7 @@ a message, saving a file), check this list and grep for the obvious name.
 **People and messages**
 
 - `modules/utils.js`: `sendTo(character, message)` (no-op for NPCs and the
-  disconnected).
+  disconnected); `isClosed(socket)` before writing to a raw socket.
 - `modules/naming.js`: `tellRoom(room, viewer => ...)` for the room, with
   `nameFor(subject, viewer)` for anyone named in it; `findCharacter` and
   `keywordsFor` for what a viewer can type to mean someone.

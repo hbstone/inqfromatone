@@ -14,7 +14,7 @@
 //
 // The gap is timed with the scheduler, so it's honored to within one
 // scheduler pulse.
-import { extractLines, writeToSocket, writePrompt } from './utils.js';
+import { extractLines, writeToSocket, writePrompt, isClosed } from './utils.js';
 import { after } from './scheduler.js';
 
 // Long enough for a very wordy roleplay pose (~1,300 words).
@@ -22,10 +22,6 @@ export const MAX_LINE_LENGTH = 8 * 1024;
 export const COMMAND_GAP_MS = 500;
 // With a 0.5s gap, that's ten seconds of backlog.
 export const MAX_QUEUED_COMMANDS = 20;
-
-function isClosed(socket) {
-    return Boolean(socket.destroyed || socket.writableEnded);
-}
 
 function notify(socket, message) {
     writeToSocket(socket, message);
