@@ -16,7 +16,7 @@ node scripts/playtest.js <scene.json> --ai
 
 Write new scenes to the scratchpad unless the user wants one kept; `scripts/playtests/` holds a few reusable examples. The format is documented at the top of `scripts/playtest.js`:
 
-- `players`: name -> `{ shortdesc, description, password }`, all optional. They log in in order and start in the game's starting room.
+- `players`: name -> `{ shortdesc, description, password, creation }`, all optional; `creation` lists answers to packs' creation questions in order (the western game asks for a background, so a western player needs one, like `["drifter"]`). They log in in order and start in the game's starting room.
 - `steps`: `{ "as": "Alice", "do": "say hi" }` sends a line and waits for its prompt; `{ "wait": 3000 }` lets time pass (late NPC answers, other players' actions, NPC behaviors).
 - `game`: as for `GAME` (default `"default"`).
 - `time`, `timeSpeed`: the game clock (below).

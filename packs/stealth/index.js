@@ -4,7 +4,7 @@
 // Leave it out and everyone notices everything, as before.
 //
 // lib/sneaking.js has the odds and who counts as sneaking.
-import { hasSneakOn, makeNoticeRule, setSneak } from './lib/sneaking.js';
+import { assertValidOdds, hasSneakOn, makeNoticeRule, setSneak } from './lib/sneaking.js';
 
 // `sneak` toggles; `sneak on` / `sneak off` say which. It stays on until
 // you turn it off, through moves, talk and logins.
@@ -25,6 +25,7 @@ export const sneak = (world, args, character) => {
 
 export default function setup(pack) {
     pack.registerCommand('sneak', sneak);
-    pack.registerNoticeRule(makeNoticeRule());
+    assertValidOdds(pack.settings);
+    pack.registerNoticeRule(makeNoticeRule(pack.settings));
     pack.registerPromptStatus((character) => (hasSneakOn(character) ? 'sneaking' : null));
 }

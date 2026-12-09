@@ -14,6 +14,9 @@ import { makeCharacter, lastMessage } from '../../../tests/helpers.js';
 
 watchForSightings();
 
+// The pack's default odds (pack.json)
+const ODDS = { unnoticed: 0.5, suspicious: 0.25 };
+
 // Rolls in order, for a rule that's predictable
 const rolls = (...values) => {
     const queue = [...values];
@@ -46,6 +49,7 @@ function setUp() {
     const alice = makeCharacter('Alice');
     alice.isLoggedIn = true;
     const pack = {
+        settings: ODDS,
         registerCommand() {},
         registerNoticeRule() {},
         registerPromptStatus: (status) => statuses.push(status),
@@ -61,12 +65,15 @@ function setUp() {
     assert.deepEqual(alice.components, {});
     assert.equal(sneak(null, ['maybe'], alice), 'Usage: sneak, or sneak on / sneak off');
     assert.ok(Array.isArray(promptStatusesFor(alice)));
+
+    // Odds a game set that can't work are refused at setup
+    assert.throws(() => setup({ ...pack, settings: { unnoticed: 0.8, suspicious: 0.4 } }), /add up to 1 at most/);
 }
 
 // Not sneaking: everyone notices, nothing rolled
 {
     const { world, yard, alice, bob } = setUp();
-    registerNoticeRule(makeNoticeRule(rolls()));
+    registerNoticeRule(makeNoticeRule(ODDS, rolls()));
     try {
         movePlayer(world, alice, yard, 'north', 'south');
         assert.equal(lastMessage(bob), 'Alice arrives from the south.');
@@ -81,7 +88,7 @@ function setUp() {
 {
     const { world, hall, yard, alice, bob, cara, porter } = setUp();
     sneak(null, ['on'], alice);
-    registerNoticeRule(makeNoticeRule(rolls(0.1, 0.6, 0.9)));
+    registerNoticeRule(makeNoticeRule(ODDS, rolls(0.1, 0.6, 0.9)));
     try {
         const before = bob.socket.messages.length;
         const result = movePlayer(world, alice, yard, 'north', 'south');
@@ -92,7 +99,7 @@ function setUp() {
 
         // An NPC that missed it remembers nothing; one that caught her at it
         // says so
-        registerNoticeRule(makeNoticeRule(rolls(0.6, 0.6, 0.6)), { override: true });
+        registerNoticeRule(makeNoticeRule(ODDS, rolls(0.6, 0.6, 0.6)), { override: true });
         movePlayer(world, alice, hall, 'south', 'north');
         assert.match(
             sightingAnswer(recallSighting(porter, 'alice'), hall).says,
@@ -112,7 +119,7 @@ function setUp() {
     hall.inventory.push(new Item('a dagger', 'A thin dagger.', ['dagger']));
     sneak(null, ['on'], alice);
     // give: one roll per observer (Bob is the recipient, then Cara, then the porter)
-    registerNoticeRule(makeNoticeRule(rolls(0.1, 0.9, 0.1)));
+    registerNoticeRule(makeNoticeRule(ODDS, rolls(0.1, 0.9, 0.1)));
     try {
         const bobBefore = bob.socket.messages.length;
         assert.equal(give(world, ['note', 'bob'], alice), 'You give a note to Bob.');
@@ -120,7 +127,7 @@ function setUp() {
         assert.equal(lastMessage(cara), 'Alice gives a note to Bob.');
         assert.equal(bob.inventory.length, 1);
 
-        registerNoticeRule(makeNoticeRule(rolls(0.9, 0.6, 0.1)), { override: true });
+        registerNoticeRule(makeNoticeRule(ODDS, rolls(0.9, 0.6, 0.1)), { override: true });
         assert.equal(get(world, ['dagger'], alice), 'You pick up a dagger.');
         assert.equal(lastMessage(bob), 'Alice picks up a dagger.');
         assert.equal(lastMessage(cara), 'Alice picks up a dagger. They appear to be trying to avoid notice.');

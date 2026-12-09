@@ -1,0 +1,12 @@
+{
+    "game": "western",
+    "time": "10:00",
+    "players": {
+        "Wade": { "shortdesc": "a sunburnt cowhand", "creation": ["banker", "rancher"] },
+        "Ida": { "shortdesc": "a sharp-eyed woman", "creation": ["gam"] }
+    },
+    "steps": [
+        { "as": "Wade", "do": "score" },
+        { "as": "Ida", "do": "score" }
+    ]
+}

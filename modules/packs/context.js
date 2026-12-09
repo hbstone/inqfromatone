@@ -20,9 +20,10 @@ import { registerCheckResolver } from '../checks/registry.js';
 import { registerCondition } from '../conditions.js';
 import { registerNoticeRule } from '../notice.js';
 import { registerPromptStatus } from '../promptStatus.js';
+import { registerCreationStep } from '../creation.js';
 
 /**
- * @param {{ name: string, dir: string, manifest: object }} pack
+ * @param {{ name: string, dir: string, manifest: object, settings?: object }} pack
  * @param {import("../World.js").World} world
  */
 export function createPackContext(pack, world) {
@@ -41,6 +42,8 @@ export function createPackContext(pack, world) {
         name: pack.name,
         dir: pack.dir,
         manifest: pack.manifest,
+        /** The manifest's default settings with this game's changes (see game.js). Frozen. */
+        settings: pack.settings ?? Object.freeze({}),
         world,
         /** See modules/commands/registry.js; pass { override: true } to replace an existing verb. */
         registerCommand: attributed(registerCommand),
@@ -60,6 +63,11 @@ export function createPackContext(pack, world) {
         registerNoticeRule: attributed(registerNoticeRule),
         /** A short status for players' prompts, like "sneaking" (see modules/promptStatus.js). */
         registerPromptStatus: attributed(registerPromptStatus),
+        /**
+         * A question for new characters, after core's (see modules/creation.js);
+         * pass { override: true } to replace another pack's step with the same key.
+         */
+        registerCreationStep: attributed(registerCreationStep),
         /** Listen for an engine event (see modules/events.js). */
         on: attributed(on),
         /** Refuse a deliberate `quit` while something's going on (see modules/commands/quit.js). */

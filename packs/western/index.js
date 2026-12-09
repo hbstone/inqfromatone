@@ -5,9 +5,12 @@
 // combat after it (its strength and dexterity are what combat gives roles).
 //
 // Code adds one verb, `tip`, the kind of small theme-flavored social verb
-// a pack is meant to bring.
+// a pack is meant to bring, and a background question at character
+// creation (lib/background.js).
 import { tip } from './lib/tip.js';
+import { backgroundStep } from './lib/background.js';
 
 export default function setup(pack) {
     pack.registerCommand('tip', tip);
+    pack.registerCreationStep(backgroundStep(pack.settings));
 }

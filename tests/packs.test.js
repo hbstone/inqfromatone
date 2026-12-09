@@ -180,6 +180,52 @@ try {
         await assert.rejects(setUpPackCode(read('nodefault'), world), /must export a default setup function/);
     }
 
+    // Settings: a pack's manifest gives defaults, a game listing it as
+    // { name, settings } changes them, and its code reads pack.settings.
+    // A setting the pack doesn't have, or a value of the wrong kind, fails
+    // at startup.
+    {
+        const tunable = {
+            'packs/tunable/pack.json': {
+                name: 'tunable',
+                version: '1.0.0',
+                settings: { odds: 0.5, verb: 'sneak', loud: false, anything: null },
+            },
+            'packs/tunable/index.js': `
+                export default (pack) => {
+                    pack.on('zz-settings', ({ seen }) => seen.push(pack.settings));
+                };`,
+        };
+        const game = (settings) => ({ packs: [{ name: 'tunable', settings }] });
+        write({
+            ...tunable,
+            'games/plain.json': { packs: ['tunable'] },
+            'games/tuned.json': game({ odds: 0.25, anything: [1, 2] }),
+            'games/typo.json': game({ oods: 0.25 }),
+            'games/wrongkind.json': game({ loud: 'yes' }),
+            'games/stray.json': { packs: [{ name: 'tunable', setting: {} }] },
+            'games/nosettings.json': { packs: [{ name: 'base', settings: { x: 1 } }] },
+        });
+
+        assert.deepEqual(read('plain').packs[0].settings, { odds: 0.5, verb: 'sneak', loud: false, anything: null });
+        const tuned = read('tuned');
+        assert.deepEqual(tuned.packs[0].settings, { odds: 0.25, verb: 'sneak', loud: false, anything: [1, 2] });
+        assert.ok(Object.isFrozen(tuned.packs[0].settings));
+
+        await setUpPackCode(tuned, new World());
+        const seen = [];
+        emit('zz-settings', { seen });
+        assert.equal(seen[0].odds, 0.25, "the pack's code gets the game's settings");
+
+        assert.throws(
+            () => read('typo'),
+            /sets "oods" for pack "tunable", which has no such setting \(its settings: odds/,
+        );
+        assert.throws(() => read('wrongkind'), /"loud" to "yes"; it takes a boolean/);
+        assert.throws(() => read('stray'), /with setting: only name and settings/);
+        assert.throws(() => read('nosettings'), /\(it has none\)/);
+    }
+
     // The check resolver goes through the context too: replacing core's
     // default takes { override: true }, and a second rules pack that
     // doesn't say so fails with its name

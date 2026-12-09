@@ -117,7 +117,7 @@ export function extractLines(buffer, chunk) {
 
 // A socket that's closed or closing (a player who just quit or dropped,
 // mid-broadcast) - writing to it would only raise a write-after-end error.
-function isClosed(socket) {
+export function isClosed(socket) {
     return Boolean(socket.destroyed || socket.writableEnded);
 }
 

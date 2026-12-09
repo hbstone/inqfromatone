@@ -33,7 +33,7 @@ a message, saving a file), check this list and grep for the obvious name.
 **People and messages**
 
 - `modules/utils.js`: `sendTo(character, message)` (no-op for NPCs and the
-  disconnected).
+  disconnected); `isClosed(socket)` before writing to a raw socket.
 - `modules/naming.js`: `tellRoom(room, viewer => ...)` for the room, with
   `nameFor(subject, viewer)` for anyone named in it; `findCharacter` and
   `keywordsFor` for what a viewer can type to mean someone.
@@ -121,6 +121,13 @@ finalNewline: true })` for a pack's file (building's export).
   `registerCheckResolver`, `registerQuitBlocker` (`modules/commands/quit.js`),
   `registerCondition` (`modules/conditions.js`, with `whenHolds` and
   `validateWhen` for anything content can make conditional).
+- `modules/creation.js`: `registerCreationStep` (a pack's question at
+  character creation; `needed` to also ask returning characters). Events
+  `characterCreated` (new, before the first save), `characterEntering`,
+  `characterLeaving`.
+- `pack.settings`: a pack's tunables, defaults in its `pack.json`,
+  changed per game in `games/<name>.json`. Use it rather than a constant
+  a game might want different.
 - `modules/npcs/switchboard.js`: `setHigherTier`, `route` (escalated
   topics).
 - `registerNoticeRule` (`modules/notice.js`, one per game) and
