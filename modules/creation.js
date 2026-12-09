@@ -5,7 +5,7 @@
 //
 //   pack.registerCreationStep({
 //       key: 'background',
-//       prompt: (character) => 'Where are you from? (drifter, rancher, ...)',
+//       prompt: (character) => `What's your background? (drifter, rancher, ...)`,
 //       answer: (character, input) => {
 //           if (!BACKGROUNDS[input]) return { retry: "That's not one of the choices." };
 //           character.components.western = { background: input };

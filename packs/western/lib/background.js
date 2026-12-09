@@ -13,7 +13,7 @@ export const BACKGROUNDS = {
 };
 
 const PROMPT = [
-    'Where did you come from?',
+    'Who were you before Dry Creek?',
     ...Object.entries(BACKGROUNDS).map(([name, { what, stat }]) => `  ${name.padEnd(9)} ${what} (${stat})`),
     'Choose one:',
 ].join('\n');
