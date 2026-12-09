@@ -27,7 +27,7 @@ const NAME_PATTERN = /^[A-Za-z][A-Za-z ]{1,31}$/;
 const MAX_PASSWORD_ATTEMPTS = 3;
 
 const SHORT_DESC_PROMPT =
-    'Enter a short description - how people who don\'t know you yet will see you, like "a bearded man" or "a wiry young woman":';
+    `Enter a short description - how people who don't know you yet will see you, like "a bearded man" or "a wiry young woman":`;
 
 // Core's creation steps, shaped like a pack's (see modules/creation.js) and
 // always asked before them.
