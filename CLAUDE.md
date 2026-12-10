@@ -1,7 +1,18 @@
 # Notes for Claude sessions
 
 ARCHITECTURE.md is the design record and ROADMAP.md the plan; this file is
-the short list of things to check while writing code.
+the short list of things to check while writing code. `docs/solutions/`
+holds write-ups of past problems (bugs, best practices, workflow
+patterns), by category with YAML frontmatter (`module`, `tags`,
+`problem_type`); worth a look when working in an area one covers.
+
+CODING_STANDARDS.md holds the rules code here follows: read it before
+writing or reviewing code, and update it when a change sets or retires
+one. REVIEW.md holds how review behaves here: read it before reviewing.
+
+After a solved, verified problem, offer once to invoke the `ce-compound` skill at the completion checkpoint when the work corrected a wrong belief about how something behaves: an approach that failed, a review finding that exposed a real defect, or an assumption, document, or first diagnosis that turned out wrong. A naming, style, or preference change does not count. Work that went as first planned does not need the offer. Do not judge whether the lesson deserves a document: `ce-compound` decides whether it qualifies and what holds it (a test, a lint rule, a coding standard, or a learning), and writes nothing when nothing qualifies. Offer at the checkpoint so what it writes can ship in the PR that produced it, and only where the repository treats captured learnings as tracked, committed knowledge.
+
+Write every report, summary, or handoff to the user through the `ce-noslop` skill. This applies when you are the top-level agent writing to the user, not when you are a subagent reporting to its caller. Do not apply it to code, config, verbatim quotes, or text the user asked to post as written.
 
 ## Shared helpers: look before writing one
 
