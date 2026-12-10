@@ -3,6 +3,31 @@
 ARCHITECTURE.md is the design record and ROADMAP.md the plan; this file is
 the short list of things to check while writing code.
 
+## What I care about
+
+<!-- Written by the project owner. Answer in your own words, then delete
+     these prompts. A line or two each is plenty. -->
+
+- **What this is for:** (Who plays it? A hobby, a portfolio piece, a product?)
+- **A good change:** (What do you look for in review? Small PRs? Tests
+  with every change? Readability over cleverness?)
+- **Ask me first before:** (Adding a dependency? Changing save formats?
+  Touching the Claude tier or its costs? Renaming player-facing commands?)
+- **Leave alone:** (Files, packs or decisions that are settled.)
+- **How I like to work:** (Plan before building? One PR per feature?
+  Commit as you go, or let me commit?)
+
+## Commands
+
+CI runs all three of these checks; run them before calling a change done.
+
+- `pnpm test`: all tests (`node --test`).
+- `pnpm lint:check` and `pnpm format:check` (`pnpm lint` and `pnpm format`
+  fix in place).
+- `pnpm start`: run the server. To see a change in the game itself, use
+  `pnpm playtest <scene.json>` (the `playtest` skill) instead; it never
+  touches real saves.
+
 ## Shared helpers: look before writing one
 
 Before writing a small utility (text cleanup, time math, naming someone in
@@ -164,8 +189,7 @@ finalNewline: true })` for a pack's file (building's export).
   `lastMessage`; `nextAnswer()` lets NPC answers arrive, and
   `npcReply(command, world, args, character)` runs `ask`/`sayto`/`give`
   and returns the answer.
-- To see a change in the running game: `pnpm playtest <scene.json>` (the
-  `playtest` skill), with throwaway saves and the AI tier off by default.
+- The AI tier is off by default in playtests.
 
 **Single-use for now; promote on a second caller:** `bareName` in
 `packs/western/lib/tip.js` (an item name minus a/an/the/some), and the
@@ -185,7 +209,7 @@ shown as text, not used, is escaped: `{{/`.
 
 ## Known traps
 
-- **Import cycle through gameClock.js.** gameClock → packs/game.js → the
+- **Import cycle through gameClock.js.** gameClock → modules/packs/game.js → the
   content loader → NPC dialogue/knowledge → gameClock. Modules in that
   loop can use gameClock's exports inside functions, but not at load time
   (top-level constants); that throws "Cannot access ... before
